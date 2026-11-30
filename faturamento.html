@@ -1759,7 +1759,11 @@ function calcularResultado(totalFrete, valorFreteiro, gnre, observacoes, dataFat
     custoOp = valorFreteiro + gnre;
     lucroBruto = barretos - custoOp;
     lucroLiquido = lucroBruto - imposto;
-    percentual = barretos !== 0 ? (custoOp/barretos) : null;
+    // Margem = Lucro Líquido / Faturamento (não custoOp/faturamento, que é
+    // a fatia do faturamento consumida pelo custo — métrica diferente e
+    // sempre positiva, por isso nunca acompanhava o Lucro Líquido ficar
+    // negativo).
+    percentual = barretos !== 0 ? (lucroLiquido/barretos) : null;
   }
   return {imposto, barretos, custoOp, lucroBruto, lucroLiquido, percentual, cancelado};
 }
@@ -1827,7 +1831,7 @@ async function carregarDashboardFat(){
     tbody.innerHTML = '<div class="tbl-empty">Nenhum registro no período selecionado</div>';
   } else {
     tbody.innerHTML = dados.porEmpresa.map(function(l){
-      var margem = l.faturamento!==0 ? (l.custoOp/l.faturamento) : null;
+      var margem = l.faturamento!==0 ? (l.lucroLiquido/l.faturamento) : null; // Lucro Líquido / Faturamento
       return `<div class="g-linha">
         <div>${l.empresa}</div>
         <div class="txt-center txt-mono">${fmtMoeda(l.faturamento)}</div>
@@ -1840,7 +1844,7 @@ async function carregarDashboardFat(){
         <div class="txt-center txt-mono">${fmtMoeda(dados.totais.faturamento)}</div>
         <div class="txt-center txt-mono">${fmtMoeda(dados.totais.custoOp)}</div>
         <div class="txt-center txt-mono" style="color:${dados.totais.lucroLiquido<0?'var(--red)':'var(--green)'}">${fmtMoeda(dados.totais.lucroLiquido)}</div>
-        <div class="txt-center txt-mono">${fmtPct(dados.totais.faturamento!==0?dados.totais.custoOp/dados.totais.faturamento:null)}</div>
+        <div class="txt-center txt-mono">${fmtPct(dados.totais.faturamento!==0?dados.totais.lucroLiquido/dados.totais.faturamento:null)}</div>
       </div>`;
   }
 
