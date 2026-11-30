@@ -545,21 +545,27 @@ function renderChartFrotaMeses(d){
   });
 }
 
-var CORES_VENDEDOR_MESES = ['#3B82F6','#F5B800','#22C55E','#A855F7','#F97316','#14B8A6'];
+var CORES_VENDEDOR_MESES = ['#3B82F6','#F5B800','#22C55E','#A855F7','#F97316','#14B8A6','#EC4899','#64748B'];
+// Vicentte fixo em vermelho (pedido do Alex) — os demais seguem pegando
+// cor da paleta acima, por ordem, pulando o vermelho pra ninguém mais
+// acabar com essa cor sem querer.
+var COR_FIXA_VENDEDOR = { 'Vicentte': '#EF4444' };
 function renderChartVendedorMeses(d){
   destroyChart('vendedorMeses');
   var meses = d.vendedorPorMes || [];
   var nomes = meses.length ? meses[0].vendedores.map(function(v){ return v.vendedor; }) : [];
   var ctx = document.getElementById('chart-vendedor-meses').getContext('2d');
+  var contadorSemCorFixa = 0;
   CH.vendedorMeses = new Chart(ctx, {
     type:'bar',
     data:{
       labels: meses.map(function(m){ return labelMes(m.mes); }),
-      datasets: nomes.map(function(nome, i){
+      datasets: nomes.map(function(nome){
+        var cor = COR_FIXA_VENDEDOR[nome] || CORES_VENDEDOR_MESES[contadorSemCorFixa++ % CORES_VENDEDOR_MESES.length];
         return {
           label: nome,
           data: meses.map(function(m){ var v = m.vendedores.find(function(x){ return x.vendedor===nome; }); return v ? v.valor : 0; }),
-          backgroundColor: CORES_VENDEDOR_MESES[i % CORES_VENDEDOR_MESES.length], borderRadius:3, maxBarThickness:14
+          backgroundColor: cor, borderRadius:3, maxBarThickness:14
         };
       })
     },
