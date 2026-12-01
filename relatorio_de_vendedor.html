@@ -464,12 +464,21 @@ function setConnected(on) {
    DADOS
 ════════════════════════════════════════ */
 // % da meta mensal (margem líquida) de cada vendedor, pro donut dos
-// cards — mesmo cálculo da aba Metas do CRM, sempre o mês calendário
-// atual, independente dos filtros de Mês/Vendedor desta tela.
+// cards — mesmo cálculo da aba Metas do CRM, só que acompanhando o
+// filtro de Mês desta tela (ver applyFilters). Sem mês selecionado
+// ("Todos os meses"), o indicador não faz sentido (meta é sempre
+// mensal) — nem busca, fica escondido.
 let metasMensaisPorVendedor = {};
-async function carregarMetasMensais_() {
+let mesMetasCarregado; // último 'YYYY-MM' buscado — evita refetch à toa quando só Vendedor/Origem/Cliente mudam
+function mesFiltroParaAnoMes_(mesFiltro) {
+  if (!mesFiltro) return null; // "Todos os meses"
+  const [mm, aaaa] = mesFiltro.split('/'); // filtro vem como "MM/AAAA"
+  return aaaa + '-' + mm;
+}
+async function carregarMetasMensais_(anoMes) {
+  if (!anoMes) { metasMensaisPorVendedor = {}; return; }
   try {
-    const r = await apiFetch(API_BASE + '/relatorio-vendedor/metas-mensais');
+    const r = await apiFetch(API_BASE + '/relatorio-vendedor/metas-mensais?mes=' + encodeURIComponent(anoMes));
     const data = await r.json();
     metasMensaisPorVendedor = {};
     (data || []).forEach(d => { metasMensaisPorVendedor[(d.nome || '').trim().toLowerCase()] = d; });
@@ -478,15 +487,12 @@ async function carregarMetasMensais_() {
 
 async function loadData() {
   try {
-    const [r] = await Promise.all([
-      apiFetch(API_BASE + '/relatorio-vendedor'),
-      carregarMetasMensais_(),
-    ]);
+    const r = await apiFetch(API_BASE + '/relatorio-vendedor');
     const rows = await r.json();
     if (!r.ok) throw new Error(rows.error || 'Erro ao carregar');
     db = rows || [];
     populateFilters();
-    applyFilters();
+    await applyFilters();
   } catch(e) { console.error(e); setConnected(false); }
 }
 
@@ -525,7 +531,7 @@ function populateFilters() {
   }
 }
 
-function applyFilters() {
+async function applyFilters() {
   const mes    = document.getElementById('f-mes').value;
   const vend   = document.getElementById('f-vendedor').value;
   const origem = document.getElementById('f-origem').value;
@@ -538,6 +544,12 @@ function applyFilters() {
     if (cli    && !(r['Cliente']||'').toLowerCase().includes(cli)) return false;
     return true;
   });
+
+  const anoMes = mesFiltroParaAnoMes_(mes);
+  if (anoMes !== mesMetasCarregado) {
+    mesMetasCarregado = anoMes;
+    await carregarMetasMensais_(anoMes);
+  }
 
   renderKPIs(filtered);
   renderVendedorCards(filtered);
