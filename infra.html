@@ -519,6 +519,7 @@ function mapearDoApi_(row){
   });
   out["Chave"] = out["DT CODIGO"];
   out["_atualizado_em"] = row.atualizado_em || '';
+  out["_codigo_mes_ref"] = row.codigo_mes_ref || '';
   return out;
 }
 
@@ -1204,6 +1205,38 @@ function buildForm(data,isNew){
 
   renderAttList();
   setTimeout(function(){checkCod(auto);},50);
+
+  // ── Prévia ao vivo do código quando a Data da Coleta aponta pra outro
+  // mês (card novo, ou card existente ainda em OPERACIONAL — depois que
+  // sai dessa coluna o código fica travado, mesma regra do backend) ──
+  (function(){
+    var codigoOriginal=auto;
+    var mesOriginal=isNew?mesAtualLocal_():(data["_codigo_mes_ref"]||mesAtualLocal_());
+    var ultimoSugerido=codigoOriginal;
+    function atualizarPreviaCodigo_(){
+      var codEl=document.getElementById(fid("DT CODIGO"));
+      var dcEl=document.getElementById(fid("DATA DA COLETA"));
+      var statusEl=document.getElementById(fid("Status"));
+      var ok=document.getElementById("cod-ok");
+      if(!codEl||!dcEl)return;
+      if(codEl.value!==ultimoSugerido)return; // usuário já editou o código na mão, não mexe mais
+      var statusLive=statusEl?statusEl.value:"OPERACIONAL";
+      if(statusLive!=="OPERACIONAL")return; // travado fora de Operacional (mesma regra do backend)
+      var mesAlvo=dcEl.value?dcEl.value.slice(0,7):mesOriginal;
+      var alvo=mesAlvo===mesOriginal?codigoOriginal:genCodParaMes(mesAlvo);
+      if(alvo===codEl.value)return;
+      codEl.value=alvo;
+      ultimoSugerido=alvo;
+      checkCod(alvo);
+      if(ok){
+        ok.innerHTML=(mesAlvo===mesOriginal)
+          ?(isNew?"<i class='ti ti-sparkles' style='font-size:10px'></i> Gerado automaticamente — sequência "+alvo.slice(-2)+" de "+alvo.slice(0,-2):"")
+          :"<i class='ti ti-sparkles' style='font-size:10px'></i> Será renumerado para sequência "+alvo.slice(-2)+" de "+alvo.slice(0,-2)+" ao salvar";
+      }
+    }
+    var dcEl0=document.getElementById(fid("DATA DA COLETA"));
+    if(dcEl0)dcEl0.addEventListener("change",atualizarPreviaCodigo_);
+  })();
 }
 
 function getFormData(){
@@ -1597,13 +1630,20 @@ async function ddrop(ev,status){
 //   AA  = ano vigente com 2 dígitos (ex: 26)
 //   M   = mês sem zero à esquerda (1-12)
 //   NN  = sequência do card no mês, 2 dígitos, começa em 01 e zera todo mês
-function genCod(){
+function mesAtualLocal_(){
   var d=new Date();
-  var yy=String(d.getFullYear()).slice(2);   // "26"
-  var m=String(d.getMonth()+1);             // "5" (sem zero)
-  var prefix=PFX+yy+m;                      // ex: "P265"
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+}
+// Generalização de genCod() pra aceitar qualquer mês ('YYYY-MM') — usada
+// pela prévia ao vivo quando a Data da Coleta aponta pra outro mês (ver
+// atualizarPreviaCodigo_ em buildForm). O backend aplica a mesma regra
+// de verdade ao salvar (kanbanService.js); isso aqui é só a prévia.
+function genCodParaMes(anoMes){
+  var partes=anoMes.split("-");
+  var yy=partes[0].slice(2);
+  var m=String(parseInt(partes[1],10)); // sem zero à esquerda, igual ao original
+  var prefix=PFX+yy+m;
 
-  // Filtra cards do mês atual com mesmo prefixo para achar a maior sequência
   var re=new RegExp("^"+prefix+"(\\d{2})$");
   var maxSeq=0;
   allCards.forEach(function(c){
@@ -1616,6 +1656,9 @@ function genCod(){
   });
   var nextSeq=String(maxSeq+1).padStart(2,"0");
   return prefix+nextSeq;
+}
+function genCod(){
+  return genCodParaMes(mesAtualLocal_());
 }
 function isUsed(cod){
   if(!cod||editKey===cod)return false;
