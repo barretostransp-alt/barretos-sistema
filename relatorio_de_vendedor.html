@@ -492,7 +492,7 @@ async function loadData() {
     if (!r.ok) throw new Error(rows.error || 'Erro ao carregar');
     db = rows || [];
     populateFilters();
-    await applyFilters();
+    applyFilters();
   } catch(e) { console.error(e); setConnected(false); }
 }
 
@@ -531,7 +531,7 @@ function populateFilters() {
   }
 }
 
-async function applyFilters() {
+function applyFilters() {
   const mes    = document.getElementById('f-mes').value;
   const vend   = document.getElementById('f-vendedor').value;
   const origem = document.getElementById('f-origem').value;
@@ -545,16 +545,23 @@ async function applyFilters() {
     return true;
   });
 
-  const anoMes = mesFiltroParaAnoMes_(mes);
-  if (anoMes !== mesMetasCarregado) {
-    mesMetasCarregado = anoMes;
-    await carregarMetasMensais_(anoMes);
-  }
-
   renderKPIs(filtered);
   renderVendedorCards(filtered);
   renderTable(filtered, vend ? vend : null);
   document.getElementById('results-count').textContent = filtered.length + ' registros';
+
+  // Meta mensal busca no servidor — roda em paralelo, sem travar o resto
+  // da tela (que já tem tudo que precisa no `db` local). Só re-renderiza
+  // os cards (pra acrescentar/atualizar o donut) quando a resposta
+  // chegar, e só se nenhum outro mês tiver sido selecionado enquanto
+  // isso (evita aplicar meta de um mês antigo numa troca rápida).
+  const anoMes = mesFiltroParaAnoMes_(mes);
+  if (anoMes !== mesMetasCarregado) {
+    mesMetasCarregado = anoMes;
+    carregarMetasMensais_(anoMes).then(() => {
+      if (mesMetasCarregado === anoMes) renderVendedorCards(filtered);
+    });
+  }
 }
 
 function clearFilters() {
