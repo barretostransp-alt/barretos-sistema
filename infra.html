@@ -1296,7 +1296,12 @@ async function saveCard(){
     }
     var resp=await r.json();
     if(!r.ok)throw new Error(resp.error||"Erro ao salvar");
-    var ck=editKey||dados["DT CODIGO"];
+    // Usa o código que o SERVIDOR devolveu, não o que a tela tinha antes de
+    // salvar — se a Data da Coleta mudou de mês, o backend já renumerou o
+    // card (e moveu a pasta de anexos) antes de responder, e subir anexo
+    // pendente com o código antigo jogaria o arquivo numa pasta que o card
+    // não lê mais.
+    var ck=(resp&&resp.codigo)?resp.codigo:(editKey||dados["DT CODIGO"]);
     saveExtra(ck,dados);
     await saveAtt(ck);
     msg.textContent=editKey?"Atualizado!":"Card "+dados["DT CODIGO"]+" criado!";
