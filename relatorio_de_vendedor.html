@@ -646,9 +646,10 @@ function renderKPIs(rows) {
    DONUT — % DA META MENSAL (mesmo cálculo da aba Metas do CRM)
 ════════════════════════════════════════ */
 function renderDonutMeta_(meta) {
-  const pct = meta.percentual || 0;
+  const pct = meta.percentual || 0; // pode passar de 100 — número real, sem teto
+  const pctAnel = Math.min(100, pct); // o anel não desenha "mais que um círculo", só o número passa
   const r = 18, c = 2 * Math.PI * r;
-  const offset = c * (1 - pct / 100);
+  const offset = c * (1 - pctAnel / 100);
   const cor = pct >= 100 ? 'var(--green)' : pct >= 70 ? 'var(--gold)' : pct >= 40 ? 'var(--orange)' : 'var(--red)';
   return `<div class="vc-donut">
     <svg viewBox="0 0 44 44">
