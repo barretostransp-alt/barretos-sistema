@@ -1627,8 +1627,12 @@ async function ddrop(ev,status){
   card["Status"]=status;
   renderBoard(); // feedback visual imediato, otimista
   try{
+    // Manda só o campo que mudou (status), não o card inteiro — se o
+    // board estivesse com uma foto desatualizada (card editado por outra
+    // aba/aparelho enquanto essa tela ficava aberta), reenviar tudo de
+    // volta sobrescreveria os campos novos com os antigos em cache.
     var r=await apiFetch(API_BASE+"/kanban/"+encodeURIComponent(ABA)+"/"+encodeURIComponent(key),
-      {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(mapearParaApi_(card))});
+      {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:status})});
     var j=await r.json();
     if(!r.ok){
       card["Status"]=statusAnterior; // desfaz o movimento visual — não salvou de verdade
