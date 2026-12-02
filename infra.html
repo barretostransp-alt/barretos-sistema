@@ -909,7 +909,7 @@ function openNew(st){
   buildForm({Status:st},true);
   document.getElementById("card-modal").classList.add("open");
 }
-function openEdit(key){
+async function openEdit(key){
   var card=null;
   var k=String(key).trim();
   for(var i=0;i<allCards.length;i++){
@@ -932,6 +932,24 @@ function openEdit(key){
   buildForm(card,false);
   _notaCardModalCodigoAtual = key; // só guarda — a thread só carrega se o botão "Observações" for clicado
   document.getElementById("card-modal").classList.add("open");
+
+  // Rebusca o card direto no servidor — a lista em allCards pode estar
+  // desatualizada (editado por outro aparelho/aba enquanto essa tela
+  // ficou aberta) e salvar em cima dela reenviaria os campos antigos por
+  // cima dos novos. Se der certo e o usuário ainda não começou a digitar,
+  // reconstrói o formulário com o dado fresco.
+  try{
+    var r=await apiFetch(API_BASE+"/kanban/"+encodeURIComponent(ABA)+"/"+encodeURIComponent(key));
+    if(r.ok){
+      var fresh=mapearDoApi_(await r.json());
+      Object.keys(extra).forEach(function(k){ if(!fresh[k]) fresh[k]=extra[k]; });
+      var modalAberto=document.getElementById("card-modal").classList.contains("open");
+      var focoAtivo=document.activeElement && document.getElementById("card-modal").contains(document.activeElement);
+      if(editKey===key && modalAberto && !focoAtivo){
+        buildForm(fresh,false);
+      }
+    }
+  }catch(e){}
 }
 
 function nomeUsuarioAtual() {
