@@ -235,6 +235,12 @@ body.tema-claro #login-screen .logo-claro{display:block!important}
   transition:transform .15s;
 }
 .asst-bubble:hover{transform:scale(1.06)}
+/* Em telas cujo próprio conteúdo já usa o canto inferior direito (ex:
+   campo de enviar mensagem do WhatsApp Operacional), a bolha do Manuel
+   passa pro canto inferior esquerdo em vez de ficar em cima do botão —
+   ver TOOLS[key].asstEsquerda e a chamada em navigate(). */
+.asst-bubble.asst-esquerda{right:auto;left:20px}
+.asst-panel.asst-esquerda{right:auto;left:20px}
 .asst-panel{
   position:fixed;bottom:20px;right:20px;width:340px;max-width:calc(100vw - 32px);
   height:480px;max-height:calc(100vh - 100px);background:var(--card);border:1px solid var(--border);
@@ -506,6 +512,9 @@ body.tema-claro .topbar * { color: #E8E9F0 !important; }
       </div>
       <div class="sb-item" id="nav-despesas" onclick="navigate('despesas')">
         <i class="ti ti-wallet"></i><span>Despesas</span>
+      </div>
+      <div class="sb-item" id="nav-whatsapp_operacional" onclick="navigate('whatsapp_operacional')">
+        <i class="ti ti-brand-whatsapp"></i><span>WhatsApp Operacional</span>
       </div>
       <div class="sb-section" id="section-rh">RH</div>
       <div class="sb-item" id="nav-diarias" onclick="navigate('diarias')">
@@ -851,6 +860,7 @@ var TOOLS = {
   torre_controle: { src:"torre_de_controle.html", cat:"Geral",      label:"Indicadores TV",         icon:"ti-device-tv",        asstOculto:true },
   calendario:{ src:"calendario.html",            cat:"Geral",       label:"Calendário",            icon:"ti-calendar"         },
   despesas:  { src:"despesas.html",              cat:"Geral",       label:"Despesas",              icon:"ti-wallet"           },
+  whatsapp_operacional: { src:"whatsapp_operacional.html", cat:"Geral", label:"WhatsApp Operacional", icon:"ti-brand-whatsapp", asstEsquerda:true },
   diarias:   { src:"diarias_desktop.html",      cat:"RH",          label:"Diárias de Motoristas", icon:"ti-calendar-check"   },
   recrutamento: { src:"rh_recrutamento.html",   cat:"RH",          label:"Recrutamento e Seleção", icon:"ti-user-search"     },
   cotacao:   { src:"cotacao_comercial.html",     cat:"Comercial",   label:"Cotação Comercial",     icon:"ti-calculator"       },
@@ -984,7 +994,7 @@ function aplicarMenuPermissoes(p){
   // nunca deveria acessar. Se uma ferramenta nova precisar ser liberada
   // pra alguém, isso deve ser feito atualizando a permissão dela mesmo,
   // não escondendo o controle de acesso inteiro.)
-  ["cotacao","relatorio","crm","clientes","calendario","despesas","frota","mapa_operacoes","torre_controle","kanban_pin","kanban_inf","kanban_bar","kanban_gon","ideias","helpdesk","patrimonio","config","log_atividades","diarias","recrutamento","financeiro","faturamento","conciliacao"].forEach(function(k){
+  ["cotacao","relatorio","crm","clientes","calendario","despesas","whatsapp_operacional","frota","mapa_operacoes","torre_controle","kanban_pin","kanban_inf","kanban_bar","kanban_gon","ideias","helpdesk","patrimonio","config","log_atividades","diarias","recrutamento","financeiro","faturamento","conciliacao"].forEach(function(k){
     var el=document.getElementById("nav-"+k);
     if(!el) return;
     el.style.display=p.includes(k)?"flex":"none";
@@ -997,7 +1007,7 @@ function aplicarMenuPermissoes(p){
 }
 
 function mostrarTudo(){
-  ["cotacao","relatorio","crm","clientes","calendario","frota","mapa_operacoes","torre_controle","kanban_pin","kanban_inf","kanban_bar","kanban_gon","ideias","helpdesk","patrimonio","diarias","recrutamento","financeiro","faturamento","conciliacao"].forEach(function(k){
+  ["cotacao","relatorio","crm","clientes","calendario","whatsapp_operacional","frota","mapa_operacoes","torre_controle","kanban_pin","kanban_inf","kanban_bar","kanban_gon","ideias","helpdesk","patrimonio","diarias","recrutamento","financeiro","faturamento","conciliacao"].forEach(function(k){
     var el=document.getElementById("nav-"+k); if(el) el.style.display="flex";
   });
   ["section-geral","section-rh","section-comercial","section-financeiro","section-operacional","section-melhoria","section-contabilidade"].forEach(function(s){
@@ -1025,8 +1035,12 @@ function navigate(key){
     // ali, mesmo pra quem tem permissão de usar o assistente; volta
     // normal em qualquer outra aba.
     bolha.style.display = tool.asstOculto ? "none" : (asstPermitido ? "flex" : "none");
+    bolha.classList.toggle("asst-esquerda", !!tool.asstEsquerda);
   }
-  if(painel && tool.asstOculto) painel.classList.remove("open");
+  if(painel){
+    painel.classList.toggle("asst-esquerda", !!tool.asstEsquerda);
+    if(tool.asstOculto) painel.classList.remove("open");
+  }
 }
 function onFrameLoad(){
   document.getElementById("iframe-loading").classList.add("hidden");
