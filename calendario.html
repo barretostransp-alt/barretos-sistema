@@ -488,7 +488,7 @@ async function salvarEvento() {
   if (!dataIni) { toast('Informe a data de início', 'err'); return; }
 
   var tipo = document.querySelector('.type-tab.active').dataset.type;
-  var participantes = Array.from(document.querySelectorAll('.usel.sel')).map(function(el){ return el.dataset.login; });
+  var participantes = Array.from(document.querySelectorAll('#users-select .usel.sel')).map(function(el){ return el.dataset.login; }).filter(Boolean);
 
   // Garante que o criador está nos participantes
   if (state.currentUser && !participantes.includes(state.currentUser.login)) {
@@ -601,7 +601,7 @@ async function salvarEventoSerie() {
   if (!confirm('Aplicar essas alterações a TODOS os eventos desta série recorrente? A data de cada ocorrência será mantida — apenas título, descrição, horário, local, tipo e participantes serão atualizados em todos.')) return;
 
   var tipo = document.querySelector('.type-tab.active').dataset.type;
-  var participantes = Array.from(document.querySelectorAll('.usel.sel')).map(function(el){ return el.dataset.login; });
+  var participantes = Array.from(document.querySelectorAll('#users-select .usel.sel')).map(function(el){ return el.dataset.login; }).filter(Boolean);
   if (state.currentUser && !participantes.includes(state.currentUser.login)) {
     participantes.push(state.currentUser.login);
   }
@@ -1218,7 +1218,7 @@ function buildEvMap() {
 }
 
 function evVisible(ev) {
-  var parts = (ev.participantes||[]).map(function(s){ return s.trim().toLowerCase(); }).filter(Boolean);
+  var parts = (ev.participantes||[]).filter(Boolean).map(function(s){ return s.trim().toLowerCase(); });
   var criador = (ev.criador||'').trim().toLowerCase();
   var currentLogin = state.currentUser ? state.currentUser.login.trim().toLowerCase() : '';
 
