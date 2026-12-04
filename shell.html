@@ -904,6 +904,15 @@ function ehJesseFarias(user){
   var login = ((user && user.login)||'').trim().toLowerCase();
   return nome.indexOf('jess')===0 || login.indexOf('jess')===0;
 }
+// Exceção pontual pedida pelo Alex: Karolina Lapezack só pode ver
+// Calendário e Marketing — Início e Dashboard não são controlados pelas
+// permissões de módulo normais, então precisam desse tratamento à parte
+// (mesmo padrão da Jessé Farias acima).
+function ehKarolina(user){
+  var nome = ((user && user.nome)||'').trim().toLowerCase();
+  var login = ((user && user.login)||'').trim().toLowerCase();
+  return nome.indexOf('karolina')===0 || login==='karol';
+}
 function applyUser(user){
   if (localStorage.getItem("barretos_deve_trocar_senha") === "1") {
     document.getElementById("troca-senha-overlay").style.display = "flex";
@@ -936,6 +945,11 @@ function applyUser(user){
   if (ehJesseFarias(user)) {
     var ni=document.getElementById("nav-inicio");
     if(ni) ni.style.display="none";
+  }
+  if (ehKarolina(user)) {
+    var niK=document.getElementById("nav-inicio"), ndK=document.getElementById("nav-dashboard");
+    if(niK) niK.style.display="none";
+    if(ndK) ndK.style.display="none";
   }
   // Restore user colors after login
   setTimeout(carregarCorSalva, 100);
@@ -1091,7 +1105,7 @@ document.addEventListener("DOMContentLoaded", function(){
   // Re-apply color after user session loads (login might not be set yet)
   setTimeout(carregarCorSalva, 800);
   var raw=sessionStorage.getItem("barretos_user")||localStorage.getItem("barretos_user");
-  if(raw){ try{ var u=JSON.parse(raw); applyUser(u); showShell(); navigate(ehJesseFarias(u)?"kanban_gon":"inicio"); setTimeout(function(){ mostrarAgendaDia(u); },1200); return; }catch(e){} }
+  if(raw){ try{ var u=JSON.parse(raw); applyUser(u); showShell(); navigate(ehJesseFarias(u)?"kanban_gon":(ehKarolina(u)?"marketing":"inicio")); setTimeout(function(){ mostrarAgendaDia(u); },1200); return; }catch(e){} }
   showLogin();
 });
 
@@ -1099,7 +1113,7 @@ document.addEventListener("DOMContentLoaded", function(){
 window._shellLoginSuccess = function(user){
   applyUser(user);
   showShell();
-  navigate(ehJesseFarias(user)?"kanban_gon":"inicio");
+  navigate(ehJesseFarias(user)?"kanban_gon":(ehKarolina(user)?"marketing":"inicio"));
   setTimeout(function(){ mostrarAgendaDia(user); }, 1200);
 };
 
