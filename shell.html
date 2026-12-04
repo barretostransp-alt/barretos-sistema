@@ -977,6 +977,10 @@ function applyUser(user){
   // Pinheiro → Diego Flórido) — reativado, agora busca do backend
   // (/api/cotacoes/aguardando-aprovacao) em vez do Apps Script antigo.
   iniciarAlertaAprovacaoCotacao(user);
+  // Alerta de campanha de Marketing aguardando aprovação (Gabriel
+  // Pinheiro, Diego Flórido, Daniel, Bruno) — toda campanha nova nasce
+  // "Rascunho" e dispara o alerta pros 4 juntos.
+  iniciarAlertaAprovacaoMarketing(user);
   // Alerta de atividade na própria cotação (comentário ou decisão) —
   // Sabrina Ferreira e Leonardo — reativado, agora busca do backend
   // (/api/cotacoes/por-vendedor) em vez do Apps Script antigo.
@@ -1835,6 +1839,33 @@ async function salvarTrocaSenhaObrigatoria(){
     </div>
   </div>
 </div>
+<!-- MODAL ALERTA — CAMPANHA DE MARKETING AGUARDANDO APROVAÇÃO (Gabriel Pinheiro/Diego Flórido/Daniel/Bruno) -->
+<div id="aprov-mkt-alerta-overlay" style="
+  position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9999;
+  display:none;align-items:center;justify-content:center;padding:20px;
+  backdrop-filter:blur(4px)
+">
+  <div id="aprov-mkt-alerta-modal" style="
+    background:#151820;border:1px solid #1E2130;border-radius:14px;
+    width:100%;max-width:440px;max-height:80vh;overflow-y:auto;
+    box-shadow:0 24px 64px rgba(0,0,0,.7);
+    animation:filaAlertaPop .25s ease-out;
+  ">
+    <div style="padding:20px 20px 14px;border-bottom:1px solid #1E2130;display:flex;align-items:center;gap:12px">
+      <div style="width:38px;height:38px;border-radius:10px;background:rgba(236,72,153,.12);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">📣</div>
+      <div style="flex:1">
+        <div style="font-size:15px;font-weight:600;color:#E8EAF0" id="aprov-mkt-alerta-titulo">Campanha aguardando aprovação</div>
+        <div style="font-size:11px;color:#6B7280" id="aprov-mkt-alerta-sub">Marketing — Aprovação</div>
+      </div>
+      <button onclick="fecharAlertaAprovacaoMarketing()" style="background:none;border:none;color:#6B7280;cursor:pointer;font-size:18px;padding:4px;line-height:1;border-radius:4px">×</button>
+    </div>
+    <div id="aprov-mkt-alerta-body" style="padding:16px 20px 20px"></div>
+    <div style="padding:0 20px 18px;display:flex;justify-content:flex-end;gap:8px">
+      <button onclick="fecharAlertaAprovacaoMarketing()" style="background:none;border:1px solid #1E2130;color:#9CA3AF;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">Fechar</button>
+      <button onclick="fecharAlertaAprovacaoMarketing();navigate('marketing')" style="background:#F5B800;border:none;color:#111;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">Ver Marketing</button>
+    </div>
+  </div>
+</div>
 
 <!-- MODAL ALERTA — ATIVIDADE NA SUA COTAÇÃO (comentário ou decisão do aprovador) -->
 <div id="ativ-cot-alerta-overlay" style="
@@ -2549,6 +2580,84 @@ function mostrarAlertaAprovacaoCotacao(novos){
 
 function fecharAlertaAprovacaoCotacao(){
   document.getElementById('aprov-cot-alerta-overlay').style.display = 'none';
+}
+
+/* ── ALERTA DE CAMPANHA DE MARKETING AGUARDANDO APROVAÇÃO (Gabriel
+   Pinheiro, Diego Flórido, Daniel, Bruno) ──
+   Mesmo esqueleto do alerta de cotação, sem cascata de tempo: toda
+   campanha nasce com status "Rascunho" (= ainda não decidida), e os 4
+   aprovadores recebem o alerta nessa hora, todos juntos. Some sozinho
+   da lista assim que alguém decide Aprovar ou Reprovar (status muda). */
+var _aprovMktIntervalId = null;
+var _aprovMktEhAprovador = false;
+
+function iniciarAlertaAprovacaoMarketing(user){
+  if(_aprovMktIntervalId){ clearInterval(_aprovMktIntervalId); _aprovMktIntervalId = null; }
+  var base = normNomeLogin_((user && user.nome)||'') + ' ' + normNomeLogin_((user && user.login)||'');
+  _aprovMktEhAprovador = contemTodosTokens_(base, ['gabriel','pinheiro']) || contemTodosTokens_(base, ['diego','florido']) ||
+    contemTodosTokens_(base, ['daniel']) || contemTodosTokens_(base, ['bruno']);
+  if(!_aprovMktEhAprovador) return;
+
+  setTimeout(verificarAprovacaoPendenteMarketing, 3000);
+  _aprovMktIntervalId = setInterval(verificarAprovacaoPendenteMarketing, 45000);
+}
+
+async function verificarAprovacaoPendenteMarketing(){
+  if(!_aprovMktEhAprovador) return;
+  try{
+    var r = await apiFetchShell(API_BASE + '/marketing/campanhas?status=Rascunho');
+    if(!r.ok) return;
+    var aguardando = await r.json();
+    if(!Array.isArray(aguardando)) return;
+
+    var chaveVistos = 'mkt_aprov_vistas';
+    var vistosRaw = localStorage.getItem(chaveVistos);
+    var vistos = vistosRaw ? JSON.parse(vistosRaw) : null;
+    var chavesAtuais = aguardando.map(function(row){ return String(row.id||''); });
+
+    if(!vistos){
+      // Primeira vez rodando neste navegador — só registra a base, sem alertar
+      localStorage.setItem(chaveVistos, JSON.stringify(chavesAtuais));
+      return;
+    }
+
+    var novos = aguardando.filter(function(row){
+      return vistos.indexOf(String(row.id||'')) === -1;
+    });
+
+    localStorage.setItem(chaveVistos, JSON.stringify(chavesAtuais));
+
+    if(novos.length > 0) mostrarAlertaAprovacaoMarketing(novos);
+  }catch(e){
+    // Falha silenciosa — não incomoda o usuário por causa disso
+  }
+}
+
+function mostrarAlertaAprovacaoMarketing(novos){
+  var titulo = document.getElementById('aprov-mkt-alerta-titulo');
+  var sub = document.getElementById('aprov-mkt-alerta-sub');
+  var body = document.getElementById('aprov-mkt-alerta-body');
+
+  titulo.textContent = novos.length === 1
+    ? 'Campanha aguardando aprovação'
+    : novos.length + ' campanhas aguardando aprovação';
+  sub.textContent = 'Marketing — Aprovação';
+
+  body.innerHTML = novos.map(function(row){
+    return '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;background:#0F1117;border-radius:8px;border-left:3px solid #EC4899;margin-bottom:8px">'+
+      '<div style="font-size:16px;flex-shrink:0;margin-top:1px">📣</div>'+
+      '<div style="flex:1;min-width:0">'+
+        '<div style="font-size:13px;font-weight:600;color:#E8EAF0">'+(row.nome||'Campanha')+'</div>'+
+        '<div style="font-size:11px;color:#6B7280;margin-top:2px">'+(row.tipo||'')+(row.canal?' · '+row.canal:'')+'</div>'+
+      '</div>'+
+    '</div>';
+  }).join('');
+
+  document.getElementById('aprov-mkt-alerta-overlay').style.display = 'flex';
+}
+
+function fecharAlertaAprovacaoMarketing(){
+  document.getElementById('aprov-mkt-alerta-overlay').style.display = 'none';
 }
 
 /* ── ALERTA DE ATIVIDADE NA PRÓPRIA COTAÇÃO (pro vendedor) ──
