@@ -497,10 +497,27 @@ function classeStatus_(statusEfetivo) {
   return '';
 }
 
+// Uma vez publicada, o status "Atrasada" não aparece mais (vira Publicada
+// e ponto) — mas isso escondia se a publicação em si saiu depois do
+// planejado. Esse ícone mostra esse atraso separado, mesmo já publicada.
+function diasAtrasoPublicacao_(dataPlanejada, dataPublicacao) {
+  if (!dataPlanejada || !dataPublicacao) return 0;
+  var diff = Math.round((new Date(dataPublicacao + 'T00:00:00') - new Date(dataPlanejada + 'T00:00:00')) / 86400000);
+  return diff > 0 ? diff : 0;
+}
+
+function iconeAtrasoPublicacao_(dataPlanejada, dataPublicacao) {
+  var dias = diasAtrasoPublicacao_(dataPlanejada, dataPublicacao);
+  if (!dias) return '';
+  return '<i class="ti ti-alert-triangle-filled" style="color:var(--red);font-size:13px;vertical-align:middle" title="Publicada ' + dias + ' dia(s) depois do planejado"></i>';
+}
+
 function recolorirStatus_(rowId) {
   var sel = document.getElementById('camp-status-' + rowId);
   var dplan = document.getElementById('camp-dplan-' + rowId).value;
   var dpub = document.getElementById('camp-dpub-' + rowId).value;
+  var icone = document.getElementById('camp-atraso-' + rowId);
+  if (icone) icone.innerHTML = iconeAtrasoPublicacao_(dplan, dpub);
   sel.className = 'form-input sel-status ' + classeStatus_(statusEfetivo_(sel.value, dplan, dpub));
 }
 
@@ -649,7 +666,7 @@ function linhaCampanha_(c) {
   return '<tr id="camp-row-' + rowId + '">' +
     '<td><select class="form-input" id="camp-tipo-' + rowId + '" style="min-width:120px" onchange="autoSalvarCampanha_(\'' + rowId + '\')">' + selectOptions_(TIPOS_CAMPANHA, c.tipo) + '</select></td>' +
     '<td><select class="form-input" id="camp-canal-' + rowId + '" style="min-width:110px" onchange="autoSalvarCampanha_(\'' + rowId + '\')">' + selectOptions_(CANAIS, c.canal) + '</select></td>' +
-    '<td><select class="form-input sel-status ' + classeStatus_(efetivo) + '" id="camp-status-' + rowId + '" style="min-width:110px" onchange="onCampoChange_(\'' + rowId + '\')">' + selectOptions_(STATUS_CAMPANHA, c.status || 'Rascunho') + '</select></td>' +
+    '<td style="white-space:nowrap"><select class="form-input sel-status ' + classeStatus_(efetivo) + '" id="camp-status-' + rowId + '" style="min-width:110px" onchange="onCampoChange_(\'' + rowId + '\')">' + selectOptions_(STATUS_CAMPANHA, c.status || 'Rascunho') + '</select> <span id="camp-atraso-' + rowId + '">' + iconeAtrasoPublicacao_(c.data_planejada, c.data_publicacao) + '</span></td>' +
     '<td id="camp-aprov-' + rowId + '">' + (c.aprovado_por ? escHtml_(c.aprovado_por) : '<span class="txt-dim">—</span>') + '</td>' +
     '<td><input class="form-input" type="date" id="camp-dplan-' + rowId + '" value="' + (c.data_planejada || '') + '" style="min-width:130px" onchange="onCampoChange_(\'' + rowId + '\')"></td>' +
     '<td><input class="form-input" type="date" id="camp-dpub-' + rowId + '" value="' + (c.data_publicacao || '') + '" style="min-width:130px" onchange="onDataPublicacaoChange_(\'' + rowId + '\')"></td>' +
