@@ -95,6 +95,8 @@ select.form-input option{background:var(--surface2);color:var(--txt)}
 /* ── CONVERSAS: lista ── */
 .conv-pane{width:320px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
 .conv-filtros{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.conv-busca{padding:10px 10px 0}
+.conv-busca input{width:100%;box-sizing:border-box}
 .conv-lista{flex:1;overflow-y:auto}
 .conv-item{padding:12px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s}
 .conv-item:hover{background:rgba(255,255,255,.03)}
@@ -192,6 +194,9 @@ body.tema-claro .setor-card{background:#FFFFFF!important;border-color:#E2E8F0!im
   <!-- ─── CONVERSAS ─── -->
   <div id="view-conversas" class="view active">
     <div class="conv-pane">
+      <div class="conv-busca">
+        <input class="form-input" id="conv-busca-input" placeholder="Buscar por código, motorista ou telefone…" oninput="buscaConversas=this.value;renderListaConversas()">
+      </div>
       <div class="conv-filtros">
         <button class="btn btn-ghost btn-sm filtro-pill active" data-filtro="todas" onclick="mudarFiltro('todas')">Todas</button>
         <button class="btn btn-ghost btn-sm filtro-pill" data-filtro="minhas" onclick="mudarFiltro('minhas')">Minhas</button>
@@ -347,6 +352,24 @@ function mostrarTelaSemAcesso() {
 ════════════════════════════════════════ */
 var db = { conversas: [], setores: [], setorUsuarios: [], usuarios: [] };
 var filtroAtual = 'todas';
+var buscaConversas = '';
+
+function normalizarBusca_(s){
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+}
+function digitosBusca_(s){
+  return String(s || '').replace(/\D/g, '');
+}
+function conversaBateNaBusca_(c) {
+  var termo = normalizarBusca_(buscaConversas);
+  var termoDigitos = digitosBusca_(buscaConversas);
+  if (!termo && !termoDigitos) return true;
+  var alvoTexto = normalizarBusca_([c.nome_contato, c.card && c.card.codigo, c.card && c.card.motorista].filter(Boolean).join(' '));
+  if (termo && alvoTexto.indexOf(termo) !== -1) return true;
+  var alvoDigitos = digitosBusca_([c.telefone, c.telefone_wa_id].filter(Boolean).join(' '));
+  if (termoDigitos && alvoDigitos.indexOf(termoDigitos) !== -1) return true;
+  return false;
+}
 var conversaAtual = null;
 var mensagensAtual = [];
 var modoSelecao = false;
@@ -457,7 +480,8 @@ function conversaNaoLida_(c) {
 
 function renderListaConversas() {
   var el = document.getElementById('conv-lista');
-  el.innerHTML = db.conversas.length ? db.conversas.map(function(c){
+  var lista = db.conversas.filter(conversaBateNaBusca_);
+  el.innerHTML = lista.length ? lista.map(function(c){
     var cardInfo = c.card ? ('<span class="badge badge-blue">' + c.card.codigo + '</span>') : '<span class="badge badge-gray">sem card</span>';
     var setorInfo = c.setor_atual ? ('<span class="badge badge-gold">' + c.setor_atual.nome + '</span>') : '';
     var usuarioInfo = c.usuario_atual ? ('<span class="badge badge-green"><i class="ti ti-user" style="font-size:10px"></i> ' + c.usuario_atual.nome.split(' ')[0] + '</span>') : '';
@@ -466,7 +490,7 @@ function renderListaConversas() {
       '<div class="conv-item-top"><span class="conv-item-nome">' + (c.nome_contato || c.telefone) + '</span>' + dotNaoLida + '</div>' +
       '<div class="conv-item-sub">' + cardInfo + setorInfo + usuarioInfo + '</div>' +
       '</div>';
-  }).join('') : '<div class="tbl-empty">Nenhuma conversa ainda</div>';
+  }).join('') : '<div class="tbl-empty">' + (db.conversas.length ? 'Nenhuma conversa bate com a busca' : 'Nenhuma conversa ainda') + '</div>';
 }
 
 async function selecionarConversa(id) {
