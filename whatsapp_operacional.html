@@ -227,7 +227,9 @@ body.tema-claro .setor-card{background:#FFFFFF!important;border-color:#E2E8F0!im
           <button class="btn btn-ghost btn-sm" onclick="rotear('documento')"><i class="ti ti-paperclip" style="font-size:13px"></i> Documento do card</button>
         </div>
         <div class="chat-rodape">
+          <input type="file" id="chat-input-arquivo" style="display:none" onchange="enviarArquivoSelecionado(this)">
           <input class="form-input" id="chat-input-texto" placeholder="Digite uma mensagem…" onkeydown="if(event.key==='Enter')enviarTexto()">
+          <button class="btn btn-ghost btn-sm" id="btn-anexar-arquivo" onclick="document.getElementById('chat-input-arquivo').click()" title="Enviar anexo"><i class="ti ti-paperclip" style="font-size:13px"></i></button>
           <button class="btn btn-ghost btn-sm" id="btn-gravar-audio" onclick="toggleGravarAudio()" title="Gravar áudio"><i class="ti ti-microphone" style="font-size:13px"></i></button>
           <button class="btn btn-primary btn-sm" onclick="enviarTexto()"><i class="ti ti-send" style="font-size:13px"></i> Enviar</button>
         </div>
@@ -504,6 +506,7 @@ async function selecionarConversa(id) {
   document.getElementById('chat-sub').textContent = conversaAtual.telefone + (conversaAtual.card ? ' · Card ' + conversaAtual.card.codigo : ' · Sem card vinculado') + (encerrada ? ' · Encerrada' : '');
   document.getElementById('btn-finalizar').style.display = encerrada ? 'none' : '';
   document.getElementById('chat-input-texto').disabled = encerrada;
+  document.getElementById('btn-anexar-arquivo').disabled = encerrada;
   renderEtiquetaSelect();
   renderListaConversas();
   var r = await apiFetch(API_WA + '/conversas/' + id + '/mensagens');
@@ -629,6 +632,20 @@ function atualizarActionBar() {
 /* ═══════════════════════════════════════
    ENVIO DE TEXTO
 ════════════════════════════════════════ */
+// Anexa a mensagem que o backend acabou de confirmar direto na conversa
+// aberta, sem recarregar nada — evita o round-trip e o re-render pesado
+// de selecionarConversa() a cada envio.
+function adicionarMensagemLocal_(mensagem) {
+  mensagensAtual.push(mensagem);
+  renderChat();
+  var agora = mensagem.criado_em || new Date().toISOString();
+  conversaAtual.ultima_mensagem_em = agora;
+  conversaAtual.lida_em = agora;
+  var cLista = db.conversas.find(function(c){ return c.id === conversaAtual.id; });
+  if (cLista) { cLista.ultima_mensagem_em = agora; cLista.lida_em = agora; }
+  renderListaConversas();
+}
+
 async function enviarTexto() {
   var input = document.getElementById('chat-input-texto');
   var texto = input.value.trim();
@@ -639,7 +656,7 @@ async function enviarTexto() {
     });
     if (!r.ok) { var j = await r.json().catch(function(){ return {}; }); alert('Erro ao enviar: ' + (j.error || '')); return; }
     input.value = '';
-    await selecionarConversa(conversaAtual.id);
+    adicionarMensagemLocal_(await r.json());
   } catch (e) { alert('Erro de conexão ao enviar mensagem.'); }
 }
 
@@ -698,9 +715,41 @@ async function enviarAudioGravado_(blob) {
       body: JSON.stringify({ data: base64, mimeType: blob.type || 'audio/webm' }),
     });
     if (!r.ok) { var j = await r.json().catch(function(){ return {}; }); alert('Erro ao enviar áudio: ' + (j.error || '')); return; }
-    await selecionarConversa(conversaAtual.id);
+    adicionarMensagemLocal_(await r.json());
   } catch (e) {
     alert('Erro de conexão ao enviar áudio.');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ═══════════════════════════════════════
+   ENVIO DE ANEXO (foto, PDF, etc. — do operador pro motorista)
+════════════════════════════════════════ */
+var LIMITE_BYTES_ANEXO_ENVIO = 20 * 1024 * 1024;
+
+async function enviarArquivoSelecionado(inputEl) {
+  var file = inputEl.files && inputEl.files[0];
+  inputEl.value = '';
+  if (!file || !conversaAtual) return;
+  if (file.size > LIMITE_BYTES_ANEXO_ENVIO) { alert('Arquivo muito grande (máx. 20MB).'); return; }
+  var btn = document.getElementById('btn-anexar-arquivo');
+  btn.disabled = true;
+  try {
+    var base64 = await new Promise(function(resolve, reject){
+      var reader = new FileReader();
+      reader.onload = function(ev){ resolve(ev.target.result.split(',')[1]); };
+      reader.onerror = function(){ reject(new Error('Falha ao ler arquivo')); };
+      reader.readAsDataURL(file);
+    });
+    var r = await apiFetch(API_WA + '/conversas/' + conversaAtual.id + '/arquivo', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: base64, mimeType: file.type, nomeArquivo: file.name }),
+    });
+    if (!r.ok) { var j = await r.json().catch(function(){ return {}; }); alert('Erro ao enviar anexo: ' + (j.error || '')); return; }
+    adicionarMensagemLocal_(await r.json());
+  } catch (e) {
+    alert('Erro de conexão ao enviar anexo.');
   } finally {
     btn.disabled = false;
   }
