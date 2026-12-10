@@ -4836,7 +4836,7 @@ async function calcRoute() {
     selecionarRotaOpcao(0);
   } catch(e) {
     document.getElementById('route-loading').style.display = 'none';
-    showRouteError('Erro de conexão. Verifique sua internet e tente novamente.');
+    showRouteError('Não foi possível calcular a rota agora (serviço de mapas instável ou sobrecarregado). Tente novamente em instantes.');
   }
 }
 
@@ -4920,6 +4920,11 @@ function selecionarRotaOpcao(i) {
 }
 
 function showRouteError(msg) {
+  // Some caller (ex: recalcular com uma rota já calculada na tela) pode
+  // falhar com o resultado/mapa antigo ainda visível — some com eles pra
+  // não misturar rota antiga + erro na mesma tela.
+  document.getElementById('route-result').style.display = 'none';
+  document.getElementById('route-map-panel').style.display = 'none';
   document.getElementById('route-error-msg').textContent = msg;
   document.getElementById('route-error').style.display = 'flex';
 }
