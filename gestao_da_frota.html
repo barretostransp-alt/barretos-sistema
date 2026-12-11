@@ -3623,7 +3623,9 @@ async function renderCredenciaisGov(){
     const s=porEmpresa[valor]||{};
     const situacao = s.temToken&&s.temCpf&&s.temSenha
       ? `<span style="color:var(--green,#2EBD85)">✓ configurado${s.titular?' — '+s.titular:''}${s.atualizadoEm?' em '+new Date(s.atualizadoEm).toLocaleDateString('pt-BR'):''}</span>`
-      : '<span style="color:var(--txt-dim)">— não configurado</span>';
+      : (s.temCpf||s.temSenha)
+        ? `<span style="color:var(--orange)">GOV.BR salvo — falta o Token Infosimples pra consultar automaticamente</span>`
+        : '<span style="color:var(--txt-dim)">— não configurado</span>';
     return `<div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
         <strong>${label}</strong>${situacao}
