@@ -3632,9 +3632,9 @@ async function renderCredenciaisGov(){
       </div>
       <div class="form-grid form-grid-2">
         <input class="form-input" id="cg-titular-${valor}" placeholder="Nome do titular do login (quem tem acesso ao e-CRVsp)" value="${s.titular||''}">
-        <input class="form-input" id="cg-cpf-${valor}" placeholder="CPF do login GOV.BR">
-        <input class="form-input" id="cg-token-${valor}" placeholder="Token Infosimples (deixe em branco pra manter)">
-        <input class="form-input" type="password" id="cg-senha-${valor}" placeholder="Senha GOV.BR (deixe em branco pra manter)">
+        <input class="form-input" id="cg-cpf-${valor}" placeholder="${s.temCpf?'•••••••••• (já salvo — deixe em branco pra manter)':'CPF do login GOV.BR'}">
+        <input class="form-input" id="cg-token-${valor}" placeholder="${s.temToken?'•••••••••• (já salvo — deixe em branco pra manter)':'Token Infosimples'}">
+        <input class="form-input" type="password" id="cg-senha-${valor}" placeholder="${s.temSenha?'•••••••••• (já salva — deixe em branco pra manter)':'Senha GOV.BR'}">
         <button class="btn btn-primary btn-sm" data-empresa="${valor}" onclick="salvarCredenciaisGov(this.dataset.empresa)"><i class="ti ti-device-floppy" style="font-size:13px"></i> Salvar</button>
       </div>
     </div>`;
