@@ -68,6 +68,22 @@ select.form-input option{background:var(--surface2);color:var(--txt)}
 .badge-gold{background:var(--gold-dim);color:var(--gold);border:1px solid var(--gold-border)}
 .badge-blue{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(74,143,232,.3)}
 .badge-gray{background:rgba(123,127,150,.1);color:var(--txt-dim);border:1px solid var(--border)}
+/* ── Tooltip do card ao passar o mouse no número (mesmo recurso do Mapa de Operações,
+   tooltipHtml em mapa_operacoes.html — aqui adaptado pra DOM comum, sem Leaflet) ── */
+.wa-card-hover{cursor:help}
+.card-tip-flutuante{position:fixed;z-index:9999;display:none;background:var(--surface);
+  border:1px solid var(--border2);border-radius:8px;padding:10px 12px;color:var(--txt);
+  box-shadow:0 6px 20px rgba(0,0,0,.5);width:230px;white-space:normal;pointer-events:none}
+body.tema-claro .card-tip-flutuante{box-shadow:0 6px 20px rgba(0,0,0,.15)}
+.kcard-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;gap:4px;flex-wrap:wrap}
+.kcard-code{font-size:10px;font-weight:700;color:var(--gold);letter-spacing:.05em;white-space:normal;word-break:break-word}
+.kcard-cli{font-size:11px;color:var(--txt);font-weight:600;margin-bottom:3px;white-space:normal;word-break:break-word;overflow-wrap:break-word}
+.kcard-foot{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:4px}
+.ktag{font-size:9px;padding:2px 6px;border-radius:4px;font-weight:600;white-space:normal;word-break:break-word}
+.ktag.tg{background:var(--gold-dim);color:var(--gold);border:1px solid var(--gold-border)}
+.ktag.tb{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(74,143,232,.3)}
+.kav{width:18px;height:18px;border-radius:4px;background:var(--gold);display:flex;align-items:center;
+  justify-content:center;font-size:8px;font-weight:800;color:#111;flex-shrink:0;margin-left:auto}
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;
   display:none;align-items:center;justify-content:center;padding:20px}
 .modal-overlay.open{display:flex}
@@ -417,6 +433,79 @@ var modoSelecao = false;
 var mensagensSelecionadas = new Set();
 var callbackPosResolucaoCard = null; // function(cardIdForcado) — chamado depois do card ser resolvido (direto ou via modal de ambiguidade)
 
+function e(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+/* ═══════════════════════════════════════
+   TOOLTIP DO CARD (hover no número — mesmo recurso do Mapa de Operações)
+════════════════════════════════════════ */
+function enderecoResumo_(endereco, ufFallback){
+  var partes = String(endereco||'').split(/,|—/).map(function(s){return s.trim();}).filter(Boolean);
+  if (!partes.length) return '';
+  if (partes.length===1) return partes[0] + (ufFallback ? '/'+ufFallback : '');
+  var cidade = partes[partes.length-2], uf = partes[partes.length-1];
+  return cidade + (uf ? '/'+uf : '');
+}
+function tooltipCardHtml_(c){
+  var origemResumo = enderecoResumo_(c.endereco_origem, c.uf_origem);
+  var destinoResumo = enderecoResumo_(c.endereco_destino, c.uf_destino);
+  var rota = origemResumo + (destinoResumo ? ' X ' + destinoResumo : '');
+  var vend = c.vendedor || '?';
+  return '<div class="kcard-top"><span class="kcard-code">'+e(c.codigo)+(c.cte?' · CTE '+e(c.cte):'')+'</span></div>'+
+    (c.cotacao_numero ? '<div style="margin-bottom:5px"><span class="ktag tg"><i class="ti ti-file-invoice" style="font-size:9px"></i> Cotação #'+String(c.cotacao_numero).padStart(4,'0')+'</span></div>' : '')+
+    '<div class="kcard-cli">'+e(rota||c.titulo||'(sem rota)')+'</div>'+
+    (c.cliente ? '<div style="margin-bottom:5px"><span class="ktag tb" style="font-size:10px">'+e(c.cliente)+'</span></div>' : '')+
+    '<div class="kcard-foot">'+
+    (c.frete_cobrado ? '<span class="ktag tg">'+e(c.frete_cobrado)+'</span>' : '')+
+    (c.tipo_veiculo ? '<span class="ktag" style="background:rgba(34,197,94,.1);color:#22C55E;border:1px solid rgba(34,197,94,.3)">'+e(String(c.tipo_veiculo).slice(0,14))+'</span>' : '')+
+    (c.modalidade ? '<span class="ktag" style="background:rgba(20,184,166,.1);color:#0D9488;border:1px solid rgba(20,184,166,.35)">'+e(c.modalidade)+'</span>' : '')+
+    '<div class="kav" title="'+e(vend)+'">'+vend[0].toUpperCase()+'</div>'+
+    '</div>';
+}
+var cardTipEl_ = null;
+function garantirCardTip_(){
+  if (cardTipEl_) return cardTipEl_;
+  cardTipEl_ = document.createElement('div');
+  cardTipEl_.className = 'card-tip-flutuante';
+  document.body.appendChild(cardTipEl_);
+  return cardTipEl_;
+}
+function posicionarCardTip_(evt){
+  var el = cardTipEl_;
+  if (!el) return;
+  var x = evt.clientX + 14, y = evt.clientY + 14;
+  if (x + 230 > window.innerWidth) x = evt.clientX - 244;
+  if (y + 160 > window.innerHeight) y = Math.max(8, window.innerHeight - 168);
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+}
+function mostrarCardTip_(evt, card){
+  if (!card) return;
+  var el = garantirCardTip_();
+  el.innerHTML = tooltipCardHtml_(card);
+  el.style.display = 'block';
+  posicionarCardTip_(evt);
+}
+function esconderCardTip_(){
+  if (cardTipEl_) cardTipEl_.style.display = 'none';
+}
+function cardDoHover_(el){
+  var convId = el.getAttribute('data-conv-id');
+  var conv = db.conversas.find(function(c){ return c.id === convId; });
+  if (!conv && conversaAtual && conversaAtual.id === convId) conv = conversaAtual;
+  return conv && conv.card;
+}
+document.addEventListener('mouseover', function(evt){
+  var el = evt.target.closest('.wa-card-hover');
+  if (!el) return;
+  mostrarCardTip_(evt, cardDoHover_(el));
+});
+document.addEventListener('mousemove', function(evt){
+  if (cardTipEl_ && cardTipEl_.style.display === 'block') posicionarCardTip_(evt);
+});
+document.addEventListener('mouseout', function(evt){
+  if (evt.target.closest('.wa-card-hover')) esconderCardTip_();
+});
+
 // Mesma lista e mesmo agrupamento de cor do Detalhamento do Mapa das Operações.
 var AO_ETIQUETAS = ["","EM ROTA DE COLETA","AGUARDANDO CARREGAMENTO","CARREGANDO","EM ROTA DE ENTREGA","DESCARREGANDO","CONCLUIDO","NECESSARIO TRANSBORDO","RETOMAR CONTRATAÇÃO","SEM CONTATO"];
 var COR_ACOMPANHAMENTO = {
@@ -531,7 +620,7 @@ function renderListaConversas() {
   var el = document.getElementById('conv-lista');
   var lista = db.conversas.filter(conversaBateNaBusca_);
   el.innerHTML = lista.length ? lista.map(function(c){
-    var cardInfo = c.card ? ('<span class="badge badge-blue">' + c.card.codigo + '</span>') : '<span class="badge badge-gray">sem card</span>';
+    var cardInfo = c.card ? ('<span class="badge badge-blue wa-card-hover" data-conv-id="' + c.id + '">' + e(c.card.codigo) + '</span>') : '<span class="badge badge-gray">sem card</span>';
     var setorInfo = c.setor_atual ? ('<span class="badge badge-gold">' + c.setor_atual.nome + '</span>') : '';
     var usuarioInfo = c.usuario_atual ? ('<span class="badge badge-green"><i class="ti ti-user" style="font-size:10px"></i> ' + c.usuario_atual.nome.split(' ')[0] + '</span>') : '';
     var dotNaoLida = conversaNaoLida_(c) ? '<span class="conv-dot-nao-lida" title="Mensagem não lida"></span>' : '';
@@ -550,7 +639,10 @@ async function selecionarConversa(id) {
   document.getElementById('chat-conteudo').style.display = 'flex';
   var encerrada = conversaAtual.status === 'encerrada';
   document.getElementById('chat-nome').textContent = conversaAtual.nome_contato || conversaAtual.telefone;
-  document.getElementById('chat-sub').textContent = conversaAtual.telefone + (conversaAtual.card ? ' · Card ' + conversaAtual.card.codigo : ' · Sem card vinculado') + (encerrada ? ' · Encerrada' : '');
+  var cardParteSub = conversaAtual.card
+    ? ' · <span class="wa-card-hover" data-conv-id="' + conversaAtual.id + '" style="border-bottom:1px dotted currentColor">Card ' + e(conversaAtual.card.codigo) + '</span>'
+    : ' · Sem card vinculado';
+  document.getElementById('chat-sub').innerHTML = e(conversaAtual.telefone) + cardParteSub + (encerrada ? ' · Encerrada' : '');
   document.getElementById('btn-finalizar').style.display = encerrada ? 'none' : '';
   document.getElementById('chat-input-texto').disabled = encerrada;
   document.getElementById('btn-anexar-arquivo').disabled = encerrada;
