@@ -84,6 +84,20 @@ body.tema-claro .card-tip-flutuante{box-shadow:0 6px 20px rgba(0,0,0,.15)}
 .ktag.tb{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(74,143,232,.3)}
 .kav{width:18px;height:18px;border-radius:4px;background:var(--gold);display:flex;align-items:center;
   justify-content:center;font-size:8px;font-weight:800;color:#111;flex-shrink:0;margin-left:auto}
+/* ── Checklist de atendimento (itens fixos, marca feito/não feito) ── */
+.btn-checklist{background:none;border:1px solid var(--border);color:var(--txt-dim);width:20px;height:20px;
+  border-radius:5px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.btn-checklist:hover{border-color:var(--gold);color:var(--gold)}
+.checklist-item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.checklist-item:last-child{border-bottom:none}
+.checklist-check{width:20px;height:20px;border-radius:5px;border:2px solid var(--border2);flex-shrink:0;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;margin-top:1px;transition:all .15s}
+.checklist-check.feito{background:var(--green);border-color:var(--green)}
+.checklist-check i{font-size:13px;color:#0B0D10;display:none}
+.checklist-check.feito i{display:block}
+.checklist-texto{font-size:12.5px;line-height:1.4;flex:1}
+.checklist-texto.feito{color:var(--txt-dim);text-decoration:line-through}
+.checklist-meta{font-size:10px;color:var(--txt-dim);margin-top:2px}
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;
   display:none;align-items:center;justify-content:center;padding:20px}
 .modal-overlay.open{display:flex}
@@ -246,6 +260,7 @@ body.tema-claro .setor-card{background:#FFFFFF!important;border-color:#E2E8F0!im
             <div class="chat-header-sub" id="chat-sub">—</div>
           </div>
           <select class="form-input chat-etiqueta-sel" id="chat-etiqueta" style="width:auto;max-width:190px" onchange="mudarEtiquetaCard(this)" title="Etiqueta de acompanhamento do card"></select>
+          <button class="btn btn-ghost btn-sm" id="btn-checklist" onclick="abrirChecklist(event, conversaAtual.id)" title="Checklist do processo de atendimento"><i class="ti ti-clipboard-check" style="font-size:13px"></i> Checklist</button>
           <button class="btn btn-ghost btn-sm" id="btn-vincular-card" onclick="abrirModalVincularCard()" title="Vincular manualmente — útil quando o motorista manda mensagem antes do card existir"><i class="ti ti-link" style="font-size:13px"></i> Vincular card</button>
           <button class="btn btn-ghost btn-sm" id="btn-pedir-rota" onclick="enviarTemplatePreAprovado_('atualizacao_rota')" title="Funciona mesmo se o motorista não responder há mais de 24h"><i class="ti ti-route" style="font-size:13px"></i> Atualizar rota</button>
           <button class="btn btn-ghost btn-sm" id="btn-cobrar-rota" onclick="enviarTemplatePreAprovado_('cobranca_rota')" title="Funciona mesmo se o motorista não responder há mais de 24h"><i class="ti ti-bell-ringing" style="font-size:13px"></i> Cobrar rota</button>
@@ -333,6 +348,17 @@ body.tema-claro .setor-card{background:#FFFFFF!important;border-color:#E2E8F0!im
       <input class="form-input" id="vincular-card-busca" placeholder="Digite o código, cliente ou motorista…" oninput="buscarCardsParaVincular_(this.value)" autocomplete="off">
     </div>
     <div id="vincular-card-lista" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto"></div>
+  </div>
+</div>
+
+<div id="modal-checklist" class="modal-overlay" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title"><i class="ti ti-clipboard-check" style="color:var(--gold);margin-right:6px"></i>Checklist de atendimento</div>
+      <button class="modal-close" onclick="document.getElementById('modal-checklist').classList.remove('open')">×</button>
+    </div>
+    <div style="font-size:11px;color:var(--txt-dim);margin-bottom:6px" id="checklist-card-sub"></div>
+    <div id="checklist-lista"></div>
   </div>
 </div>
 
@@ -623,10 +649,11 @@ function renderListaConversas() {
     var cardInfo = c.card ? ('<span class="badge badge-blue wa-card-hover" data-conv-id="' + c.id + '">' + e(c.card.codigo) + '</span>') : '<span class="badge badge-gray">sem card</span>';
     var setorInfo = c.setor_atual ? ('<span class="badge badge-gold">' + c.setor_atual.nome + '</span>') : '';
     var usuarioInfo = c.usuario_atual ? ('<span class="badge badge-green"><i class="ti ti-user" style="font-size:10px"></i> ' + c.usuario_atual.nome.split(' ')[0] + '</span>') : '';
+    var checklistBtn = c.card ? ('<span class="btn-checklist" title="Checklist do processo de atendimento" onclick="abrirChecklist(event,\'' + c.id + '\')"><i class="ti ti-clipboard-check" style="font-size:11px"></i></span>') : '';
     var dotNaoLida = conversaNaoLida_(c) ? '<span class="conv-dot-nao-lida" title="Mensagem não lida"></span>' : '';
     return '<div class="conv-item' + (conversaAtual && conversaAtual.id === c.id ? ' active' : '') + '" onclick="selecionarConversa(\'' + c.id + '\')">' +
       '<div class="conv-item-top"><span class="conv-item-nome">' + (c.nome_contato || c.telefone) + '</span>' + dotNaoLida + '</div>' +
-      '<div class="conv-item-sub">' + cardInfo + setorInfo + usuarioInfo + '</div>' +
+      '<div class="conv-item-sub">' + cardInfo + setorInfo + usuarioInfo + checklistBtn + '</div>' +
       '</div>';
   }).join('') : '<div class="tbl-empty">' + (db.conversas.length ? 'Nenhuma conversa bate com a busca' : 'Nenhuma conversa ainda') + '</div>';
 }
@@ -643,6 +670,7 @@ async function selecionarConversa(id) {
     ? ' · <span class="wa-card-hover" data-conv-id="' + conversaAtual.id + '" style="border-bottom:1px dotted currentColor">Card ' + e(conversaAtual.card.codigo) + '</span>'
     : ' · Sem card vinculado';
   document.getElementById('chat-sub').innerHTML = e(conversaAtual.telefone) + cardParteSub + (encerrada ? ' · Encerrada' : '');
+  document.getElementById('btn-checklist').style.display = conversaAtual.card ? '' : 'none';
   document.getElementById('btn-finalizar').style.display = encerrada ? 'none' : '';
   document.getElementById('chat-input-texto').disabled = encerrada;
   document.getElementById('btn-anexar-arquivo').disabled = encerrada;
@@ -1132,6 +1160,60 @@ async function escolherCardParaVincular(cardId) {
     document.getElementById('modal-vincular-card').classList.remove('open');
     await selecionarConversa(conversaAtual.id);
   } catch (e) { alert('Erro de conexão ao vincular.'); }
+}
+
+/* ═══════════════════════════════════════
+   CHECKLIST DO PROCESSO DE ATENDIMENTO (itens fixos, marca feito/não feito —
+   visível tanto pra quem está atendendo quanto pro vendedor do card)
+════════════════════════════════════════ */
+var checklistConversaAberta_ = null;
+
+function abrirChecklist(evt, conversaId) {
+  if (evt) evt.stopPropagation();
+  if (!conversaId) return;
+  checklistConversaAberta_ = conversaId;
+  var conv = db.conversas.find(function(c){ return c.id === conversaId; }) || (conversaAtual && conversaAtual.id === conversaId ? conversaAtual : null);
+  document.getElementById('checklist-card-sub').textContent = conv && conv.card
+    ? ('Card ' + conv.card.codigo + (conv.card.cliente ? ' · ' + conv.card.cliente : ''))
+    : '';
+  document.getElementById('checklist-lista').innerHTML = '<div class="loading-row"><span class="spinner"></span> Carregando…</div>';
+  document.getElementById('modal-checklist').classList.add('open');
+  carregarChecklist_(conversaId);
+}
+
+async function carregarChecklist_(conversaId) {
+  try {
+    var r = await apiFetch(API_WA + '/conversas/' + conversaId + '/checklist');
+    var itens = r.ok ? await r.json() : [];
+    renderChecklist_(itens);
+  } catch (e) {
+    document.getElementById('checklist-lista').innerHTML = '<div class="tbl-empty">Erro ao carregar checklist.</div>';
+  }
+}
+
+function renderChecklist_(itens) {
+  document.getElementById('checklist-lista').innerHTML = itens.map(function(it){
+    var feitoClasse = it.concluido ? ' feito' : '';
+    var nomeQuem = it.usuarios && it.usuarios.nome ? it.usuarios.nome.split(' ')[0] : '—';
+    var meta = it.concluido && it.concluido_em
+      ? ('<div class="checklist-meta">Concluído por ' + e(nomeQuem) + ' em ' + new Date(it.concluido_em).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) + '</div>')
+      : '';
+    return '<div class="checklist-item">' +
+      '<div class="checklist-check' + feitoClasse + '" onclick="alternarItemChecklist_(\'' + it.id + '\',' + (!it.concluido) + ')"><i class="ti ti-check"></i></div>' +
+      '<div><div class="checklist-texto' + feitoClasse + '">' + e(it.item) + '</div>' + meta + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+async function alternarItemChecklist_(itemId, novoValor) {
+  try {
+    var r = await apiFetch(API_WA + '/checklist/' + itemId, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ concluido: novoValor }),
+    });
+    if (!r.ok) { alert('Erro ao atualizar o item.'); return; }
+    if (checklistConversaAberta_) carregarChecklist_(checklistConversaAberta_);
+  } catch (e) { alert('Erro de conexão ao atualizar o item.'); }
 }
 
 /* ═══════════════════════════════════════
