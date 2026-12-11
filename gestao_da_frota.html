@@ -3633,7 +3633,7 @@ async function renderCredenciaisGov(){
         <input class="form-input" id="cg-cpf-${valor}" placeholder="CPF do login GOV.BR">
         <input class="form-input" id="cg-token-${valor}" placeholder="Token Infosimples (deixe em branco pra manter)">
         <input class="form-input" type="password" id="cg-senha-${valor}" placeholder="Senha GOV.BR (deixe em branco pra manter)">
-        <button class="btn btn-primary btn-sm" onclick="salvarCredenciaisGov('${valor.replace(/'/g,"\\'")}')"><i class="ti ti-device-floppy" style="font-size:13px"></i> Salvar</button>
+        <button class="btn btn-primary btn-sm" data-empresa="${valor}" onclick="salvarCredenciaisGov(this.dataset.empresa)"><i class="ti ti-device-floppy" style="font-size:13px"></i> Salvar</button>
       </div>
     </div>`;
   }).join('');
