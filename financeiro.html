@@ -2175,11 +2175,21 @@ async function buscarCardKanban(){
     }
     document.getElementById('p-favorecido').value = card["TITULAR DA CONTA"]||card["CLIENTE"]||card["MOTORISTA"]||"";
     document.getElementById('p-descricao').value = "Referente ao card "+codigo+(card["TITULO"]?" — "+card["TITULO"]:"");
-    // Valor de referência para Adiantamento/Saldo/Total = Frete Pago do
-    // card, direto — o próprio card já ajusta o Frete Pago quando o
-    // Pedágio está incluso nele (toggle "Pedágio Incluso"), então não se
-    // subtrai o Pedágio de novo aqui (senão descontava em dobro).
-    if(card["FRETE PAGO"]){
+    // Valor de referência para Adiantamento/Saldo/Total = valor CONGELADO no
+    // momento da 1ª solicitação pra esse card — se já existe uma anterior
+    // (Adiantamento/Saldo/Total), reusa o mesmo valor dela em vez de reler o
+    // card (senão uma edição do card depois — ex: ligar "Pedágio Incluso?" —
+    // faz o Saldo nascer com base diferente da que gerou o Adiantamento).
+    // Sem solicitação anterior: usa o Frete Pago do card direto — o próprio
+    // card já ajusta o Frete Pago quando o Pedágio está incluso nele (toggle
+    // "Pedágio Incluso"), então não se subtrai o Pedágio de novo aqui (senão
+    // descontava em dobro).
+    var lancamentoBaseExistente = lancamentos.find(l => l.origem==='pix' &&
+      (l.cardCodigo||'').trim().toUpperCase()===codigo.toUpperCase() &&
+      ['Adiantamento','Saldo','Total'].includes(l.tipoValor));
+    if(lancamentoBaseExistente){
+      document.getElementById('p-valor').value = Number(lancamentoBaseExistente.valor).toFixed(2);
+    }else if(card["FRETE PAGO"]){
       var valorRef = parseValorBR_(card["FRETE PAGO"]);
       document.getElementById('p-valor').value = valorRef.toFixed(2);
     }else{
