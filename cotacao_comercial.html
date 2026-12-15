@@ -2094,8 +2094,8 @@ function calcularVeiculoNecessario(peso,m3,paletes,comprimento){
 }
 function popularEixosFracionado(){
   if(!VEICULOS_FRAC.length)return;
-  const principais=VEICULOS_FRAC.filter(v=>!v.especial);
-  if(!principais.length)return;
+  const principais=VEICULOS_FRAC.filter(v=>!v.especial),especiais=VEICULOS_FRAC.filter(v=>v.especial);
+  if(!principais.length&&!especiais.length)return;
   const pesoReal=parseFloat(document.getElementById('peso-real')?.value)||0;
   let tM3=0,pesoCubado=0;
   for(const id of cubRows){const q=parseFloat(document.getElementById('qtd-'+id)?.value)||0,a=parseFloat(document.getElementById('alt-'+id)?.value)||0,l=parseFloat(document.getElementById('lar-'+id)?.value)||0,p=parseFloat(document.getElementById('pro-'+id)?.value)||0,m3=q*a*l*p;tM3+=m3;pesoCubado+=m3*300;}
@@ -2103,14 +2103,18 @@ function popularEixosFracionado(){
   const paletes=parseFloat(document.getElementById('frac-paletes')?.value)||0;
   const comprimento=parseFloat(document.getElementById('frac-comprimento')?.value)||0;
   const necessario=calcularVeiculoNecessario(pesoConsid,tM3,paletes,comprimento);
-  const ordemMin=necessario?necessario.ordem:(principais[principais.length-1].ordem+1);
+  const ordemMin=necessario?necessario.ordem:(principais.length?principais[principais.length-1].ordem+1:0);
   const disponiveis=principais.filter(v=>v.ordem>=ordemMin);
   const sel=document.getElementById('eixos');
   const atual=sel.value;
-  if(!disponiveis.length){ sel.innerHTML='<option value="">— acima da capacidade do fracionado —</option>'; return; }
-  const aindaValido=disponiveis.some(v=>slugVeiculo(v.veiculo)===atual);
-  sel.innerHTML=disponiveis.map(v=>`<option value="${slugVeiculo(v.veiculo)}">${capitalizarVeiculo(v.veiculo)} (até ${fmtN(v.peso_kg,0)}kg / ${fmtN(v.capacidade_m3,1)}m³ / ${v.paletes} pal. / ${fmtN(v.comprimento_m,1)}m)</option>`).join('');
-  sel.value=aindaValido?atual:slugVeiculo(necessario.veiculo);
+  const optEspeciais=especiais.length?`<optgroup label="Veículos especiais (preço por km)">${especiais.map(v=>`<option value="${slugVeiculo(v.veiculo)}">${capitalizarVeiculo(v.veiculo)}</option>`).join('')}</optgroup>`:'';
+  if(!disponiveis.length&&!especiais.length){ sel.innerHTML='<option value="">— acima da capacidade do fracionado —</option>'; return; }
+  const aindaValido=disponiveis.some(v=>slugVeiculo(v.veiculo)===atual)||especiais.some(v=>slugVeiculo(v.veiculo)===atual);
+  const optPrincipais=disponiveis.length
+    ?disponiveis.map(v=>`<option value="${slugVeiculo(v.veiculo)}">${capitalizarVeiculo(v.veiculo)} (até ${fmtN(v.peso_kg,0)}kg / ${fmtN(v.capacidade_m3,1)}m³ / ${v.paletes} pal. / ${fmtN(v.comprimento_m,1)}m)</option>`).join('')
+    :'<option value="" disabled>— acima da capacidade do fracionado —</option>';
+  sel.innerHTML=optPrincipais+optEspeciais;
+  sel.value=aindaValido?atual:(necessario?slugVeiculo(necessario.veiculo):(especiais[0]?slugVeiculo(especiais[0].veiculo):''));
 }
 function extrairUfDoEndereco(label){
   // "brasil"/"br" aparecem em quase todo endereço do Nominatim e não dizem
@@ -2325,47 +2329,55 @@ function calc(){
       if(_calcId!==fracCalcId)return;
       popularEixosFracionado();
       const veiculoNecessario=calcularVeiculoNecessario(pesoConsid,tM3,paletes,comprimento);
-      if(!veiculoNecessario){
+      const vkeySel=document.getElementById('eixos').value;
+      const veiculoSel=VEICULOS_FRAC.find(v=>slugVeiculo(v.veiculo)===vkeySel)||veiculoNecessario;
+      if(!veiculoSel){
         ra.innerHTML=`<div class="result-card" style="border-left:3px solid var(--warn-color)">
           <div class="result-card-header"><span class="badge badge-orange"><i class="ti ti-package" style="font-size:10px"></i>Fracionado</span></div>
           <div style="padding:18px 4px;text-align:center">
             <i class="ti ti-truck" style="font-size:36px;color:var(--warn-color);display:block;margin-bottom:8px"></i>
             <strong style="font-size:14px;display:block;margin-bottom:6px">Acima da capacidade do fracionado</strong>
-            <span style="font-size:12px;color:var(--text-muted)">Peso, cubagem, paletes ou comprimento passam do limite da carreta.<br>Use a modalidade <strong style="color:var(--gold)">Dedicado</strong> para esta carga.</span>
+            <span style="font-size:12px;color:var(--text-muted)">Peso, cubagem, paletes ou comprimento passam do limite da carreta.<br>Use a modalidade <strong style="color:var(--gold)">Dedicado</strong>, ou selecione um veículo especial, para esta carga.</span>
           </div></div>`;
         document.getElementById('btn-pdf').classList.remove('visible');
         return;
       }
-      const vkeySel=document.getElementById('eixos').value;
-      const veiculoSel=VEICULOS_FRAC.find(v=>slugVeiculo(v.veiculo)===vkeySel)||veiculoNecessario;
       const classif=buscarClassificacaoDestino(addrState.destino.label);
       const ufForaArea=classif?null:extrairUfDoEndereco(addrState.destino.label);
       const estadoForaArea=ufForaArea?ESTADOS_FORA_AREA.find(e=>e.id===ufForaArea):null;
       const pctClassif=classif?classif.classificacao_pct:(estadoForaArea?.acrescimo_pct||0);
-      const freteMinimo=veiculoSel.frete_minimo??300;
-      const base=km*veiculoSel.preco_km;
-      const comClassificacao=base*(1+pctClassif/100);
-      const minimoAplicado=comClassificacao<freteMinimo;
-      const freteBase=minimoAplicado?freteMinimo:comClassificacao;
       const custoKmTotal=valKm*km*viagens;
-      const baseCalc=(freteBase+custoKmTotal)*viagens;
-      const margem=margemTipo==='pct'?baseCalc*(margemVal/100):margemVal*viagens;
-      const total=baseCalc+margem;
       const ovTot=getOverrideTotal(),ovPiso=getOverridePiso();
-      const totalFinal=ovTot||total;
-      const valorNF=parseFloat(document.getElementById('valor-nf')?.value)||0;
       const localRow=(l,v,ic,cl)=>`<div class="result-row"><span class="result-row-label">${ic?`<i class="ti ${ic}" style="font-size:12px;color:${cl||'var(--text-muted)'};margin-right:6px"></i>`:'<span style="display:inline-block;width:18px"></span>'}${l}</span><span class="result-row-val">${v}</span></div>`;
       let rows='';
       rows+=localRow(`Destino`,classif?`<strong>${classif.municipio} — ${classif.uf}</strong>`:`<strong>${addrState.destino.label.split(',')[0]}${ufForaArea?' — '+ufForaArea:''}</strong> <span style="color:var(--text-muted);font-size:10px">(fora da planilha de municípios — acréscimo ${fmtPct(pctClassif)})</span>`,'ti-map-pin','var(--green-accent)');
-      rows+=localRow(`Veículo (automático: ${capitalizarVeiculo(veiculoNecessario.veiculo)})`,`<strong>${capitalizarVeiculo(veiculoSel.veiculo)}</strong>`,'ti-truck','var(--gold)');
+      rows+=localRow(`Veículo${veiculoNecessario?` (automático: ${capitalizarVeiculo(veiculoNecessario.veiculo)})`:' (selecionado manualmente)'}`,`<strong>${capitalizarVeiculo(veiculoSel.veiculo)}</strong>`,'ti-truck','var(--gold)');
       rows+=localRow(`Peso considerado (${crit})`,`<span style="font-family:JetBrains Mono,monospace;font-size:12px">${fmtN(pesoConsid,2)} kg</span>`,`ti-${criterioPeso?'weight':'cube'}`,critColor);
       rows+=`<div class="divider-row"></div>`;
-      rows+=localRow(`Frete base (${fmtBRL(veiculoSel.preco_km)}/km × ${km} km)`,fmtBRL(base),'ti-road','var(--text-muted)');
-      rows+=localRow(`Classificação do destino (${fmtPct(pctClassif)})`,fmtBRL(comClassificacao-base),'ti-percentage','var(--warn-color)');
-      if(minimoAplicado)rows+=localRow(`Valor mínimo aplicado (${capitalizarVeiculo(veiculoSel.veiculo)})`,`<strong class="row-piso-val">${fmtBRL(freteMinimo)}</strong>`,'ti-alert-circle','var(--warn-color)');
-      else rows+=localRow(`Frete com classificação`,`<strong class="row-piso-val">${ovPiso?fmtBRL(ovPiso):fmtBRL(freteBase)}</strong>`,null);
+      let freteBase,baseCalc;
+      if(veiculoSel.especial){
+        const base=km*veiculoSel.preco_km;
+        freteBase=base;
+        baseCalc=(freteBase+custoKmTotal)*viagens;
+        rows+=localRow(`Frete (${fmtBRL(veiculoSel.preco_km)}/km × ${km} km)`,`<strong class="row-piso-val">${ovPiso?fmtBRL(ovPiso):fmtBRL(freteBase)}</strong>`,'ti-road','var(--text-muted)');
+      }else{
+        const freteMinimo=veiculoSel.frete_minimo??300;
+        const base=km*veiculoSel.preco_km;
+        const comClassificacao=base*(1+pctClassif/100);
+        const minimoAplicado=comClassificacao<freteMinimo;
+        freteBase=minimoAplicado?freteMinimo:comClassificacao;
+        baseCalc=(freteBase+custoKmTotal)*viagens;
+        rows+=localRow(`Frete base (${fmtBRL(veiculoSel.preco_km)}/km × ${km} km)`,fmtBRL(base),'ti-road','var(--text-muted)');
+        rows+=localRow(`Classificação do destino (${fmtPct(pctClassif)})`,fmtBRL(comClassificacao-base),'ti-percentage','var(--warn-color)');
+        if(minimoAplicado)rows+=localRow(`Valor mínimo aplicado (${capitalizarVeiculo(veiculoSel.veiculo)})`,`<strong class="row-piso-val">${fmtBRL(freteMinimo)}</strong>`,'ti-alert-circle','var(--warn-color)');
+        else rows+=localRow(`Frete com classificação`,`<strong class="row-piso-val">${ovPiso?fmtBRL(ovPiso):fmtBRL(freteBase)}</strong>`,null);
+      }
       if(viagens>1)rows+=localRow(`× ${viagens} embarques`,fmtBRL(freteBase*viagens),null);
       if(valKm>0)rows+=localRow(`Valor/km adicional (${fmtBRL(valKm)}/km × ${km} km${viagens>1?' × '+viagens:''})`,fmtBRL(custoKmTotal),'ti-road','var(--text-muted)');
+      const margem=margemTipo==='pct'?baseCalc*(margemVal/100):margemVal*viagens;
+      const total=baseCalc+margem;
+      const totalFinal=ovTot||total;
+      const valorNF=parseFloat(document.getElementById('valor-nf')?.value)||0;
       rows+=localRow(`Sua margem ${margemTipo==='pct'?'('+margemVal+'%)':'(R$ fixo)'}`,fmtBRL(margem),'ti-percentage','var(--warn-color)');
       const avisoNF=valorNF>100000?`
         <div class="result-card" style="border-left:3px solid var(--warn-color);margin-bottom:10px">
