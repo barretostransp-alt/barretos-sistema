@@ -2162,11 +2162,11 @@ function fecharModalRegrasVeiculos(){ document.getElementById('regras-veiculos-o
 function renderRegrasVeiculos(){
   const body=document.getElementById('regras-veiculos-body');
   if(!VEICULOS_FRAC.length){ body.innerHTML='<span style="font-size:12px;color:var(--text-muted)">Não foi possível carregar as regras.</span>'; return; }
-  const campo=(v,chave,step)=>`<input type="number" id="rv-${chave}-${v.id}" value="${v[chave]}" min="0" step="${step}" style="width:84px;padding:5px 7px;border-radius:6px;border:1px solid var(--charcoal-border);background:var(--charcoal-mid);color:inherit;font-size:12px">`;
+  const campo=(v,chave,step)=>`<input type="number" id="rv-${chave}-${v.id}" data-url="/fracionado/veiculos/${v.id}" data-campo="${chave}" data-orig="${v[chave]}" oninput="marcarRegraAlterada(this)" value="${v[chave]}" min="0" step="${step}" style="width:84px;padding:5px 7px;border-radius:6px;border:1px solid var(--charcoal-border);background:var(--charcoal-mid);color:inherit;font-size:12px">`;
   const principais=VEICULOS_FRAC.filter(v=>!v.especial),especiais=VEICULOS_FRAC.filter(v=>v.especial);
   body.innerHTML=`<div style="overflow-x:auto"><table class="cub-table" style="min-width:780px">
     <thead><tr>
-      <th style="text-align:left">Veículo</th><th>Capac. (m³)</th><th>Paletes</th><th>Peso (kg)</th><th>Comprim. (m)</th><th>Preço/km (R$)</th><th>Frete mínimo (R$)</th><th></th>
+      <th style="text-align:left">Veículo</th><th>Capac. (m³)</th><th>Paletes</th><th>Peso (kg)</th><th>Comprim. (m)</th><th>Preço/km (R$)</th><th>Frete mínimo (R$)</th>
     </tr></thead>
     <tbody>
       ${principais.map(v=>`<tr id="rv-row-${v.id}">
@@ -2177,7 +2177,6 @@ function renderRegrasVeiculos(){
         <td>${campo(v,'comprimento_m','0.1')}</td>
         <td>${campo(v,'preco_km','0.01')}</td>
         <td>${campo(v,'frete_minimo','1')}</td>
-        <td><button class="btn-copy" style="padding:4px 10px;font-size:11px" onclick="salvarRegraVeiculo('${v.id}')"><i class="ti ti-device-floppy" style="font-size:12px"></i></button></td>
       </tr>`).join('')}
     </tbody>
   </table></div>
@@ -2185,13 +2184,12 @@ function renderRegrasVeiculos(){
   <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--charcoal-border)">
     <div class="sec-label" style="margin-bottom:8px">Veículos especiais — cálculo por preço/km</div>
     <div style="overflow-x:auto"><table class="cub-table" style="width:320px;table-layout:fixed">
-      <colgroup><col style="width:150px"><col style="width:120px"><col style="width:50px"></colgroup>
-      <thead><tr><th style="text-align:left">Veículo</th><th style="text-align:left">Preço/km (R$)</th><th></th></tr></thead>
+      <colgroup><col style="width:150px"><col style="width:120px"></colgroup>
+      <thead><tr><th style="text-align:left">Veículo</th><th style="text-align:left">Preço/km (R$)</th></tr></thead>
       <tbody>
         ${especiais.map(v=>`<tr id="rv-row-${v.id}">
           <td style="text-align:left;font-weight:600">${capitalizarVeiculo(v.veiculo)}</td>
           <td style="text-align:left">${campo(v,'preco_km','0.01')}</td>
-          <td><button class="btn-copy" style="padding:4px 10px;font-size:11px" onclick="salvarRegraVeiculoEspecial('${v.id}')"><i class="ti ti-device-floppy" style="font-size:12px"></i></button></td>
         </tr>`).join('')}
       </tbody>
     </table></div>
@@ -2200,74 +2198,56 @@ function renderRegrasVeiculos(){
   <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--charcoal-border)">
     <div class="sec-label" style="margin-bottom:8px">Acréscimo por estado — destinos fora da planilha de municípios</div>
     <div style="overflow-x:auto"><table class="cub-table" style="width:380px;table-layout:fixed">
-      <colgroup><col style="width:200px"><col style="width:130px"><col style="width:50px"></colgroup>
-      <thead><tr><th style="text-align:left">Estado</th><th style="text-align:left">Acréscimo (%)</th><th></th></tr></thead>
+      <colgroup><col style="width:200px"><col style="width:130px"></colgroup>
+      <thead><tr><th style="text-align:left">Estado</th><th style="text-align:left">Acréscimo (%)</th></tr></thead>
       <tbody>
         ${ESTADOS_FORA_AREA.map(e=>`<tr id="rv-estado-row-${e.id}">
           <td style="text-align:left;font-weight:600">${e.nome_estado} (${e.id})</td>
-          <td style="text-align:left"><input type="number" id="rv-estado-pct-${e.id}" value="${e.acrescimo_pct}" min="0" step="0.1" style="width:90px;padding:5px 7px;border-radius:6px;border:1px solid var(--charcoal-border);background:var(--charcoal-mid);color:inherit;font-size:12px"></td>
-          <td><button class="btn-copy" style="padding:4px 10px;font-size:11px" onclick="salvarEstadoForaArea('${e.id}')"><i class="ti ti-device-floppy" style="font-size:12px"></i></button></td>
+          <td style="text-align:left"><input type="number" id="rv-estado-pct-${e.id}" data-url="/fracionado/estados-fora-area/${e.id}" data-campo="acrescimo_pct" data-orig="${e.acrescimo_pct}" oninput="marcarRegraAlterada(this)" value="${e.acrescimo_pct}" min="0" step="0.1" style="width:90px;padding:5px 7px;border-radius:6px;border:1px solid var(--charcoal-border);background:var(--charcoal-mid);color:inherit;font-size:12px"></td>
         </tr>`).join('')}
       </tbody>
     </table></div>
+  </div>
+  ${rodapeSalvarRegras_('aposSalvarFracionado_')}`;
+}
+function regraInputAlterado_(i){return (parseFloat(i.value)||0)!==(parseFloat(i.dataset.orig)||0);}
+function marcarRegraAlterada(inp){
+  const box=inp.closest('.modal-box');
+  inp.style.borderColor=regraInputAlterado_(inp)?'var(--gold)':'var(--charcoal-border)';
+  const n=[...box.querySelectorAll('input[data-url]')].filter(regraInputAlterado_).length;
+  const st=box.querySelector('.regras-status');
+  if(st)st.textContent=n?n+' alteraç'+(n>1?'ões':'ão')+' não salva'+(n>1?'s':''):'';
+}
+function rodapeSalvarRegras_(fn){
+  return `<div style="display:flex;align-items:center;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--charcoal-border)">
+    <button type="button" class="btn-copy" style="padding:7px 16px;font-size:12px" onclick="salvarRegrasLote(this,${fn})"><i class="ti ti-device-floppy" style="font-size:13px"></i> Salvar alterações</button>
+    <span class="regras-status" style="font-size:12px;color:var(--text-muted)"></span>
   </div>`;
 }
-async function salvarRegraVeiculo(id){
-  const payload={
-    capacidade_m3: parseFloat(document.getElementById('rv-capacidade_m3-'+id).value)||0,
-    paletes: parseInt(document.getElementById('rv-paletes-'+id).value)||0,
-    peso_kg: parseFloat(document.getElementById('rv-peso_kg-'+id).value)||0,
-    comprimento_m: parseFloat(document.getElementById('rv-comprimento_m-'+id).value)||0,
-    preco_km: parseFloat(document.getElementById('rv-preco_km-'+id).value)||0,
-    frete_minimo: parseFloat(document.getElementById('rv-frete_minimo-'+id).value)||0,
-  };
-  const btn=document.querySelector(`#rv-row-${id} button`);
-  const original=btn.innerHTML; btn.innerHTML='<span class="spinner" style="width:11px;height:11px;display:inline-block"></span>';
+async function salvarRegrasLote(btn,aposSalvar){
+  const box=btn.closest('.modal-box');
+  const st=box.querySelector('.regras-status');
+  const alterados=[...box.querySelectorAll('input[data-url]')].filter(regraInputAlterado_);
+  if(!alterados.length){ st.textContent='Nenhuma alteração pra salvar.'; return; }
+  const porUrl={};
+  alterados.forEach(i=>{ (porUrl[i.dataset.url]=porUrl[i.dataset.url]||{})[i.dataset.campo]=parseFloat(i.value)||0; });
+  btn.disabled=true; st.textContent='Salvando…';
   try{
-    const r=await apiFetch(API_BASE+'/fracionado/veiculos/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    if(!r.ok)throw new Error('falha');
-    fracDadosCarregados=false;
-    await carregarDadosFracionado();
-    btn.innerHTML='<i class="ti ti-check" style="font-size:12px;color:var(--green-accent)"></i>';
-    if(modo==='fracionado'){popularEixosFracionado();calc();}
-    setTimeout(()=>{btn.innerHTML=original;},1500);
+    const resp=await Promise.all(Object.entries(porUrl).map(([u,p])=>apiFetch(API_BASE+u,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})));
+    if(resp.some(r=>!r.ok))throw new Error('falha');
+    await aposSalvar();
+    const s2=box.querySelector('.regras-status');
+    if(s2)s2.innerHTML='<span style="color:var(--green-accent)">Salvo ('+alterados.length+')</span>';
   }catch(e){
-    btn.innerHTML='<i class="ti ti-x" style="font-size:12px;color:var(--danger)"></i>';
-    setTimeout(()=>{btn.innerHTML=original;},2000);
+    st.innerHTML='<span style="color:var(--danger)">Erro ao salvar — tente de novo.</span>';
+    btn.disabled=false;
   }
 }
-async function salvarRegraVeiculoEspecial(id){
-  const payload={ preco_km: parseFloat(document.getElementById('rv-preco_km-'+id).value)||0 };
-  const btn=document.querySelector(`#rv-row-${id} button`);
-  const original=btn.innerHTML; btn.innerHTML='<span class="spinner" style="width:11px;height:11px;display:inline-block"></span>';
-  try{
-    const r=await apiFetch(API_BASE+'/fracionado/veiculos/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    if(!r.ok)throw new Error('falha');
-    fracDadosCarregados=false;
-    await carregarDadosFracionado();
-    btn.innerHTML='<i class="ti ti-check" style="font-size:12px;color:var(--green-accent)"></i>';
-    setTimeout(()=>{btn.innerHTML=original;},1500);
-  }catch(e){
-    btn.innerHTML='<i class="ti ti-x" style="font-size:12px;color:var(--danger)"></i>';
-    setTimeout(()=>{btn.innerHTML=original;},2000);
-  }
-}
-async function salvarEstadoForaArea(id){
-  const pct=parseFloat(document.getElementById('rv-estado-pct-'+id).value)||0;
-  const btn=document.querySelector(`#rv-estado-row-${id} button`);
-  const original=btn.innerHTML; btn.innerHTML='<span class="spinner" style="width:11px;height:11px;display:inline-block"></span>';
-  try{
-    const r=await apiFetch(API_BASE+'/fracionado/estados-fora-area/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({acrescimo_pct:pct})});
-    if(!r.ok)throw new Error('falha');
-    fracDadosCarregados=false;
-    await carregarDadosFracionado();
-    btn.innerHTML='<i class="ti ti-check" style="font-size:12px;color:var(--green-accent)"></i>';
-    if(modo==='fracionado')calc();
-    setTimeout(()=>{btn.innerHTML=original;},1500);
-  }catch(e){
-    btn.innerHTML='<i class="ti ti-x" style="font-size:12px;color:var(--danger)"></i>';
-    setTimeout(()=>{btn.innerHTML=original;},2000);
-  }
+async function aposSalvarFracionado_(){
+  fracDadosCarregados=false;
+  await carregarDadosFracionado();
+  renderRegrasVeiculos();
+  if(modo==='fracionado'){popularEixosFracionado();calc();}
 }
 /* ---- Dedicado: acréscimo por estado de destino (27 UFs) ---- */
 let ESTADOS_DEDICADO=[],dedEstadosCarregados=false;
