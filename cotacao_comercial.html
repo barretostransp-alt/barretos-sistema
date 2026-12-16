@@ -1904,7 +1904,7 @@ body.tema-claro .section-title,body.tema-claro .tab-label{color:#111827!importan
   <div class="modal-box" style="max-width:520px">
     <button class="modal-close" onclick="fecharModalRegrasDedicado()">&times;</button>
     <div class="modal-title"><i class="ti ti-settings" style="color:var(--gold)"></i> Regras de estados — Dedicado</div>
-    <div class="modal-sub">Percentual de acréscimo por estado de destino. Multiplica o frete base (piso) da cotação dedicada: frete base × (1 + %).</div>
+    <div class="modal-sub">Percentual de acréscimo por estado de origem do frete. Multiplica o frete base (piso) da cotação dedicada: frete base × (1 + %).</div>
     <div id="regras-dedicado-body"><div class="hist-loading"><span class="spinner"></span> Carregando…</div></div>
   </div>
 </div>
@@ -2325,8 +2325,8 @@ function calc(){
   const tab=document.getElementById('tabela').value,cIdx=parseInt(document.getElementById('carga').value),vkey=document.getElementById('eixos').value,veic=capVeic[vkey]||capVeic['carreta4'],eixo=veic.eixosAntt,km=parseFloat(document.getElementById('km').value)||0,viagens=parseInt(document.getElementById('viagens').value)||1,margemTipo=document.getElementById('margem-tipo').value,margemVal=parseFloat(document.getElementById('margem-val').value)||0,ra=document.getElementById('result-area'),eIdx=eixosIdx.indexOf(eixo),tRow=tabelas[tab][cIdx],ccd=tRow[eIdx*2],cc=tRow[eIdx*2+1];
   if(!ccd||!cc){ra.innerHTML='<div class="no-data-result"><i class="ti ti-alert-circle" style="font-size:36px;color:var(--danger);opacity:.5"></i><strong>Combinação indisponível</strong><span style="color:var(--text-muted)">Tente outro veículo ou tipo de carga para esta tabela.</span></div>';document.getElementById('btn-pdf').classList.remove('visible');return;}
   const pisoBase=(ccd*km)+cc;
-  const ufDestinoDed=modo==='dedicado'?extrairUfDoEndereco(addrState.destino.label||document.getElementById('addr-destino')?.value):null;
-  const estadoDed=ufDestinoDed?ESTADOS_DEDICADO.find(e=>e.id===ufDestinoDed):null;
+  const ufOrigemDed=modo==='dedicado'?extrairUfDoEndereco(addrState.origem.label||document.getElementById('addr-origem')?.value):null;
+  const estadoDed=ufOrigemDed?ESTADOS_DEDICADO.find(e=>e.id===ufOrigemDed):null;
   const pctEstadoDed=Number(estadoDed?.acrescimo_pct)||0;
   const acrescimoEstadoDed=pisoBase*(pctEstadoDed/100);
   const pisoUm=pisoBase+acrescimoEstadoDed;
@@ -2342,7 +2342,7 @@ function calc(){
         <div class="result-card-body">
           ${row('CCD — deslocamento','<span style="color:var(--text-secondary);font-size:11px">' + fmtBRL(ccd) + '/km × ' + km + ' km = </span>' + fmtBRL(ccd*km),'ti-road','var(--gold)')}
           ${row('CC — carga e descarga',fmtBRL(cc),'ti-package','var(--gold)')}
-          ${pctEstadoDed>0?row('Acréscimo destino '+ufDestinoDed+' ('+fmtPct(pctEstadoDed)+')',fmtBRL(acrescimoEstadoDed),'ti-map-pin','var(--warn-color)'):''}
+          ${pctEstadoDed>0?row('Acréscimo origem '+ufOrigemDed+' ('+fmtPct(pctEstadoDed)+')',fmtBRL(acrescimoEstadoDed),'ti-map-pin','var(--warn-color)'):''}
           <div class="divider-row"></div>
           ${row('Piso mínimo / viagem','<strong class="row-piso-val">' + fmtBRL(pisoUm) + '</strong>',null)}
           ${viagens>1?row('&times; '+viagens+' viagens',fmtBRL(pisoTotal),null):''}
