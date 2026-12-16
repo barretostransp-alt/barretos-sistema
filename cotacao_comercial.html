@@ -2133,6 +2133,7 @@ function mapearCotacaoParaApi_(d) {
     dia_chegada: d.diaChegada || null, dia_liberacao: d.diaLiberacao || null, dia_local: d.diaLocal,
     margem_tipo: d.margemTipo, margem_val: d.margemVal,
     override_piso: d.overridePiso, override_total: d.overrideTotal, override_desconto: d.overrideDesconto,
+    piso_calculado: d.pisoCalculado, valor_calculado: d.valorCalculado,
     prazo_dias: d.prazoDias, observacoes_cliente: d.observacoesCliente,
     tipo_material: d.tipoMaterial, valor_nf: d.valorNF,
   };
@@ -2530,7 +2531,9 @@ function delCubRow(id){cubRows=cubRows.filter(r=>r!==id);const el=document.getEl
 function recalcCubagem(){let tM3=0,tKg=0;for(const id of cubRows){const q=parseFloat(document.getElementById('qtd-'+id)?.value)||0,a=parseFloat(document.getElementById('alt-'+id)?.value)||0,l=parseFloat(document.getElementById('lar-'+id)?.value)||0,p=parseFloat(document.getElementById('pro-'+id)?.value)||0,m3=q*a*l*p,kg=m3*300;tM3+=m3;tKg+=kg;const me=document.getElementById('m3-'+id),ke=document.getElementById('kg-'+id);if(me)me.textContent=fmtN(m3,4);if(ke)ke.textContent=fmtN(kg,2);}document.getElementById('cub-total-m3').textContent=fmtN(tM3,4);document.getElementById('cub-total-kg').textContent=fmtN(tKg,2);const pR=parseFloat(document.getElementById('peso-real')?.value)||0,pC=tKg,pConsid=Math.max(pR,pC);document.getElementById('disp-peso-cubado').textContent=fmtN(pC,2)+' kg';const dc=document.getElementById('disp-peso-consid'),ic=document.getElementById('info-peso-consid');if(pR>=pC){dc.textContent=fmtN(pConsid,2)+' kg';dc.style.color='var(--blue-accent)';ic.innerHTML='<i class="ti ti-weight" style="vertical-align:-2px;margin-right:3px;color:var(--blue-accent)"></i>Critério: <strong>peso real</strong>';}else{dc.textContent=fmtN(pConsid,2)+' kg';dc.style.color='var(--green-accent)';ic.innerHTML='<i class="ti ti-cube" style="vertical-align:-2px;margin-right:3px;color:var(--green-accent)"></i>Critério: <strong>peso cubado</strong>';}calc();}
 function setModo(m){modo=m;document.getElementById('btn-ded').classList.toggle('active',m==='dedicado');document.getElementById('btn-fra').classList.toggle('active',m==='fracionado');const btnDia=document.getElementById('btn-dia');if(btnDia)btnDia.classList.toggle('active',m==='diaria');const isFrac=m==='fracionado',isDia=m==='diaria';['sec-cubagem','sec-frac','frac-desc','sec-val-km'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=isFrac?'block':'none';});const rvw=document.getElementById('frac-regras-veiculos-wrap');if(rvw)rvw.style.display=(isFrac&&ehGestor())?'block':'none';atualizarBtnRegrasDedicado();const dvw=document.getElementById('dia-regras-veiculos-wrap');if(dvw)dvw.style.display=(isDia&&ehGestor())?'block':'none';const secDia=document.getElementById('sec-dia');if(secDia)secDia.style.display=isDia?'block':'none';const secTC=document.getElementById('sec-tabela-carga');if(secTC)secTC.style.display=isDia?'none':'';const secRota=document.getElementById('sec-rota');if(secRota)secRota.style.display=isDia?'none':'';const campoKm=document.getElementById('campo-km');if(campoKm)campoKm.style.display=isDia?'none':'';const campoFat=document.getElementById('campo-faturamento-ddl');if(campoFat)campoFat.style.display=isDia?'none':'';const secMatNf=document.getElementById('sec-material-nf');if(secMatNf)secMatNf.style.display=isDia?'none':'';const secPrazo=document.getElementById('sec-prazo');if(secPrazo)secPrazo.style.display=isDia?'none':'';document.getElementById('lbl-viagens').textContent=isFrac?'Nº embarques':(isDia?'Nº veículos':'Nº viagens');if(isFrac){if(!EIXOS_DEDICADO_HTML)EIXOS_DEDICADO_HTML=document.getElementById('eixos').innerHTML;popularEixosFracionado();updateCapacidades();}else if(EIXOS_DEDICADO_HTML){document.getElementById('eixos').innerHTML=EIXOS_DEDICADO_HTML;document.getElementById('eixos').value='carreta4';updateCapacidades();}if(isDia)carregarDadosDiaria().then(()=>{if(modo==='diaria')calc();});calc();}
 function row(label,val,icon,iconColor){return `<div class="result-row"><span class="result-row-label">${icon?`<i class="ti ${icon}" style="font-size:13px;color:${iconColor||'var(--text-muted)'}"></i>`:''}${label}</span><span class="result-row-val">${val}</span></div>`;}
+let calcRef=null; // piso/total calculados pelo sistema (sem ajuste manual), gravados junto da cotação
 function calc(){
+  calcRef=null;
   if(modo==='diaria'){calcDiaria();return;}
   const tab=document.getElementById('tabela').value,cIdx=parseInt(document.getElementById('carga').value),vkey=document.getElementById('eixos').value,veic=capVeic[vkey]||capVeic['carreta4'],eixo=veic.eixosAntt,km=parseFloat(document.getElementById('km').value)||0,viagens=parseInt(document.getElementById('viagens').value)||1,margemTipo=document.getElementById('margem-tipo').value,margemVal=parseFloat(document.getElementById('margem-val').value)||0,ra=document.getElementById('result-area'),eIdx=eixosIdx.indexOf(eixo),tRow=tabelas[tab][cIdx],ccd=tRow[eIdx*2],cc=tRow[eIdx*2+1];
   if(!ccd||!cc){ra.innerHTML='<div class="no-data-result"><i class="ti ti-alert-circle" style="font-size:36px;color:var(--danger);opacity:.5"></i><strong>Combinação indisponível</strong><span style="color:var(--text-muted)">Tente outro veículo ou tipo de carga para esta tabela.</span></div>';document.getElementById('btn-pdf').classList.remove('visible');return;}
@@ -2541,7 +2544,7 @@ function calc(){
   const acrescimoEstadoDed=pisoBase*(pctEstadoDed/100);
   const pisoUm=pisoBase+acrescimoEstadoDed;
   if(modo==='dedicado'){
-    const pisoTotal=pisoUm*viagens,margem=margemTipo==='pct'?pisoTotal*(margemVal/100):margemVal*viagens,total=pisoTotal+margem;
+    const pisoTotal=pisoUm*viagens,margem=margemTipo==='pct'?pisoTotal*(margemVal/100):margemVal*viagens,total=pisoTotal+margem;calcRef={piso:pisoUm,total:total};
     ra.innerHTML=`
       <div class="result-card">
         <div class="result-card-header">
@@ -2650,7 +2653,7 @@ function calc(){
       if(valKm>0)rows+=localRow(`Valor/km adicional (${fmtBRL(valKm)}/km × ${km} km${viagens>1?' × '+viagens:''})`,fmtBRL(custoKmTotal),'ti-road','var(--text-muted)');
       const margem=margemTipo==='pct'?baseCalc*(margemVal/100):margemVal*viagens;
       const total=baseCalc+margem;
-      const totalFinal=ovTot||total;
+      const totalFinal=ovTot||total;calcRef={piso:freteBase,total:total};
       const valorNF=parseFloat(document.getElementById('valor-nf')?.value)||0;
       rows+=localRow(`Sua margem ${margemTipo==='pct'?'('+margemVal+'%)':'(R$ fixo)'}`,fmtBRL(margem),'ti-percentage','var(--warn-color)');
       const avisoNF=valorNF>100000?`
@@ -4845,6 +4848,8 @@ function coletarCamposCotacao() {
     overridePiso:        document.getElementById('override-piso')?.value?.trim()||'',
     overrideTotal:       document.getElementById('override-total')?.value?.trim()||'',
     overrideDesconto:    document.getElementById('override-desconto')?.value?.trim()||'',
+    pisoCalculado:       calcRef&&Number.isFinite(calcRef.piso)?Math.round(calcRef.piso*100)/100:'',
+    valorCalculado:      calcRef&&Number.isFinite(calcRef.total)?Math.round(calcRef.total*100)/100:'',
     prazoDias:           document.getElementById('prazo-dias')?.value?.trim()||'',
     observacoesCliente:  document.getElementById('observacoes')?.value?.trim()||'',
     tipoMaterial:        document.getElementById('tipo-material')?.value?.trim()||'',
