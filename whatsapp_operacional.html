@@ -583,8 +583,8 @@ function mudarFiltro(f) {
   loadAllData();
 }
 
-// Não atualiza sozinho se tiver um modal aberto, o usuário digitando uma
-// resposta, ou no meio da seleção de anexos pra rotear — mesma ideia já
+// Não atualiza sozinho se tiver um modal aberto ou no meio da seleção de
+// anexos pra rotear — mesma ideia já
 // usada no Detalhamento do Mapa das Operações (detalhamentoEmUso_).
 function whatsappEmUso_() {
   var mt = document.getElementById('modal-transferir');
@@ -592,8 +592,8 @@ function whatsappEmUso_() {
   if (mt && mt.classList.contains('open')) return true;
   if (ma && ma.classList.contains('open')) return true;
   if (modoSelecao) return true;
-  var ativo = document.activeElement;
-  if (ativo && (ativo.tagName === 'TEXTAREA' || ativo.tagName === 'INPUT')) return true;
+  // Digitar (resposta ou busca) não bloqueia mais: a atualização só troca a
+  // lista e as bolhas de mensagem, nunca mexe no campo em que a pessoa digita.
   return false;
 }
 
@@ -623,13 +623,29 @@ async function atualizarConversaAbertaSilenciosamente_() {
 // das Operações, pra não depender do clique manual em "Atualizar" (que
 // numa caixa de entrada de time, com várias pessoas olhando ao mesmo
 // tempo, ficaria minutos atrasado).
-setInterval(function(){
-  if (whatsappEmUso_()) return;
-  loadAllData();
+// Só a lista de conversas é rebuscada (setores/usuários quase não mudam),
+// então dá pra rodar a cada 10s sem pesar no servidor.
+async function atualizarListaConversasSilenciosamente_() {
+  try {
+    var r = await apiFetch(API_WA + '/conversas?filtro=' + filtroAtual);
+    if (!r.ok) return;
+    var conversas = await r.json();
+    if (!Array.isArray(conversas)) return;
+    db.conversas = conversas;
+    renderListaConversas();
+  } catch (e) { /* tenta de novo no próximo ciclo */ }
+}
+function atualizarWhatsappAgora_() {
+  if (document.hidden || whatsappEmUso_()) return;
+  atualizarListaConversasSilenciosamente_();
   if (document.getElementById('view-conversas').classList.contains('active')) {
     atualizarConversaAbertaSilenciosamente_();
   }
-}, 30000);
+}
+setInterval(atualizarWhatsappAgora_, 10000);
+// Ao voltar pra aba/janela, atualiza na hora em vez de esperar o ciclo.
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) atualizarWhatsappAgora_(); });
+window.addEventListener('focus', atualizarWhatsappAgora_);
 
 /* ═══════════════════════════════════════
    LISTA DE CONVERSAS
