@@ -2293,32 +2293,43 @@ function renderRegrasDedicado(){
   const body=document.getElementById('regras-dedicado-body');
   if(!ESTADOS_DEDICADO.length){ body.innerHTML='<span style="font-size:12px;color:var(--text-muted)">Não foi possível carregar as regras.</span>'; return; }
   body.innerHTML=`<div style="overflow-x:auto;max-height:60vh;overflow-y:auto"><table class="cub-table" style="width:100%;table-layout:fixed">
-    <colgroup><col style="width:220px"><col style="width:130px"><col style="width:50px"></colgroup>
-    <thead><tr><th style="text-align:left">Estado</th><th style="text-align:left">Acréscimo (%)</th><th></th></tr></thead>
+    <colgroup><col style="width:260px"><col style="width:160px"></colgroup>
+    <thead><tr><th style="text-align:left">Estado</th><th style="text-align:left">Acréscimo (%)</th></tr></thead>
     <tbody>
       ${ESTADOS_DEDICADO.map(e=>`<tr id="rd-estado-row-${e.id}">
         <td style="text-align:left;font-weight:600">${e.nome_estado} (${e.id})</td>
-        <td style="text-align:left"><input type="number" id="rd-estado-pct-${e.id}" value="${e.acrescimo_pct}" min="0" step="0.1" style="width:90px;padding:5px 7px;border-radius:6px;border:1px solid var(--charcoal-border);background:var(--charcoal-mid);color:inherit;font-size:12px"></td>
-        <td><button class="btn-copy" style="padding:4px 10px;font-size:11px" onclick="salvarEstadoDedicado('${e.id}')"><i class="ti ti-device-floppy" style="font-size:12px"></i></button></td>
+        <td style="text-align:left"><input type="number" id="rd-estado-pct-${e.id}" data-id="${e.id}" data-orig="${e.acrescimo_pct}" oninput="marcarAlteradoDedicado(this)" value="${e.acrescimo_pct}" min="0" step="0.1" style="width:90px;padding:5px 7px;border-radius:6px;border:1px solid var(--charcoal-border);background:var(--charcoal-mid);color:inherit;font-size:12px"></td>
       </tr>`).join('')}
     </tbody>
-  </table></div>`;
+  </table></div>
+  <div style="display:flex;align-items:center;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--charcoal-border)">
+    <button type="button" class="btn-copy" id="rd-salvar-btn" style="padding:7px 16px;font-size:12px" onclick="salvarTodosEstadosDedicado()"><i class="ti ti-device-floppy" style="font-size:13px"></i> Salvar alterações</button>
+    <span id="rd-salvar-status" style="font-size:12px;color:var(--text-muted)"></span>
+  </div>`;
 }
-async function salvarEstadoDedicado(id){
-  const pct=parseFloat(document.getElementById('rd-estado-pct-'+id).value)||0;
-  const btn=document.querySelector(`#rd-estado-row-${id} button`);
-  const original=btn.innerHTML; btn.innerHTML='<span class="spinner" style="width:11px;height:11px;display:inline-block"></span>';
+function marcarAlteradoDedicado(inp){
+  const mudou=(parseFloat(inp.value)||0)!==(parseFloat(inp.dataset.orig)||0);
+  inp.style.borderColor=mudou?'var(--gold)':'var(--charcoal-border)';
+  const st=document.getElementById('rd-salvar-status');
+  const n=document.querySelectorAll('#regras-dedicado-body input[data-id]').length?[...document.querySelectorAll('#regras-dedicado-body input[data-id]')].filter(i=>(parseFloat(i.value)||0)!==(parseFloat(i.dataset.orig)||0)).length:0;
+  if(st)st.textContent=n?n+' alteraç'+(n>1?'ões':'ão')+' não salva'+(n>1?'s':''):'';
+}
+async function salvarTodosEstadosDedicado(){
+  const alterados=[...document.querySelectorAll('#regras-dedicado-body input[data-id]')].filter(i=>(parseFloat(i.value)||0)!==(parseFloat(i.dataset.orig)||0));
+  const st=document.getElementById('rd-salvar-status'),btn=document.getElementById('rd-salvar-btn');
+  if(!alterados.length){ st.textContent='Nenhuma alteração pra salvar.'; return; }
+  btn.disabled=true; st.textContent='Salvando…';
   try{
-    const r=await apiFetch(API_BASE+'/dedicado/estados/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({acrescimo_pct:pct})});
-    if(!r.ok)throw new Error('falha');
+    const resp=await Promise.all(alterados.map(i=>apiFetch(API_BASE+'/dedicado/estados/'+i.dataset.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({acrescimo_pct:parseFloat(i.value)||0})})));
+    if(resp.some(r=>!r.ok))throw new Error('falha');
     dedEstadosCarregados=false;
     await carregarDadosDedicado();
-    btn.innerHTML='<i class="ti ti-check" style="font-size:12px;color:var(--green-accent)"></i>';
+    renderRegrasDedicado();
+    document.getElementById('rd-salvar-status').innerHTML='<span style="color:var(--green-accent)">Salvo ('+alterados.length+')</span>';
     if(modo==='dedicado')calc();
-    setTimeout(()=>{btn.innerHTML=original;},1500);
   }catch(e){
-    btn.innerHTML='<i class="ti ti-x" style="font-size:12px;color:var(--danger)"></i>';
-    setTimeout(()=>{btn.innerHTML=original;},2000);
+    st.innerHTML='<span style="color:var(--danger)">Erro ao salvar — tente de novo.</span>';
+    btn.disabled=false;
   }
 }
 function fmtBRL(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2})}
