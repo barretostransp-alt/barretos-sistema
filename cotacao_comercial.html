@@ -1293,6 +1293,11 @@ body.tema-claro .section-title,body.tema-claro .tab-label{color:#111827!importan
           <i class="ti ti-settings" style="font-size:12px"></i> Regras de veículos (fracionado)
         </button>
       </div>
+      <div id="ded-regras-estados-wrap" style="display:none;margin-top:6px">
+        <button type="button" class="btn-copy" style="padding:4px 10px;font-size:11px" onclick="abrirModalRegrasDedicado()">
+          <i class="ti ti-settings" style="font-size:12px"></i> Regras de estados (dedicado)
+        </button>
+      </div>
     </div>
     <div class="field-grid">
       <div class="field">
@@ -1516,7 +1521,7 @@ body.tema-claro .section-title,body.tema-claro .tab-label{color:#111827!importan
       </div>
       <div class="field">
         <label class="lbl" for="margem-val">Valor</label>
-        <input type="number" id="margem-val" value="15" min="0" step="0.01">
+        <input type="number" id="margem-val" value="60" min="0" step="0.01">
       </div>
     </div>
 
@@ -1894,6 +1899,16 @@ body.tema-claro .section-title,body.tema-claro .tab-label{color:#111827!importan
   </div>
 </div>
 
+<!-- MODAL DE REGRAS DE ESTADOS (dedicado) -->
+<div class="modal-overlay" id="regras-dedicado-overlay" onclick="if(event.target===this)fecharModalRegrasDedicado()">
+  <div class="modal-box" style="max-width:520px">
+    <button class="modal-close" onclick="fecharModalRegrasDedicado()">&times;</button>
+    <div class="modal-title"><i class="ti ti-settings" style="color:var(--gold)"></i> Regras de estados — Dedicado</div>
+    <div class="modal-sub">Percentual de acréscimo por estado de destino. Multiplica o frete base (piso) da cotação dedicada: frete base × (1 + %).</div>
+    <div id="regras-dedicado-body"><div class="hist-loading"><span class="spinner"></span> Carregando…</div></div>
+  </div>
+</div>
+
 <script>
 var API_BASE = 'https://barretos-backend.onrender.com/api';
 
@@ -2254,6 +2269,58 @@ async function salvarEstadoForaArea(id){
     setTimeout(()=>{btn.innerHTML=original;},2000);
   }
 }
+/* ---- Dedicado: acréscimo por estado de destino (27 UFs) ---- */
+let ESTADOS_DEDICADO=[],dedEstadosCarregados=false;
+async function carregarDadosDedicado(){
+  if(dedEstadosCarregados)return;
+  try{
+    const r=await apiFetch(API_BASE+'/dedicado/estados');
+    ESTADOS_DEDICADO=await r.json();
+    dedEstadosCarregados=true;
+  }catch(e){ console.error('Falha ao carregar estados do dedicado', e); }
+}
+function atualizarBtnRegrasDedicado(){
+  const w=document.getElementById('ded-regras-estados-wrap');
+  if(w)w.style.display=(modo==='dedicado'&&ehGestor())?'block':'none';
+}
+async function abrirModalRegrasDedicado(){
+  document.getElementById('regras-dedicado-overlay').classList.add('open');
+  await carregarDadosDedicado();
+  renderRegrasDedicado();
+}
+function fecharModalRegrasDedicado(){ document.getElementById('regras-dedicado-overlay').classList.remove('open'); }
+function renderRegrasDedicado(){
+  const body=document.getElementById('regras-dedicado-body');
+  if(!ESTADOS_DEDICADO.length){ body.innerHTML='<span style="font-size:12px;color:var(--text-muted)">Não foi possível carregar as regras.</span>'; return; }
+  body.innerHTML=`<div style="overflow-x:auto;max-height:60vh;overflow-y:auto"><table class="cub-table" style="width:100%;table-layout:fixed">
+    <colgroup><col style="width:220px"><col style="width:130px"><col style="width:50px"></colgroup>
+    <thead><tr><th style="text-align:left">Estado</th><th style="text-align:left">Acréscimo (%)</th><th></th></tr></thead>
+    <tbody>
+      ${ESTADOS_DEDICADO.map(e=>`<tr id="rd-estado-row-${e.id}">
+        <td style="text-align:left;font-weight:600">${e.nome_estado} (${e.id})</td>
+        <td style="text-align:left"><input type="number" id="rd-estado-pct-${e.id}" value="${e.acrescimo_pct}" min="0" step="0.1" style="width:90px;padding:5px 7px;border-radius:6px;border:1px solid var(--charcoal-border);background:var(--charcoal-mid);color:inherit;font-size:12px"></td>
+        <td><button class="btn-copy" style="padding:4px 10px;font-size:11px" onclick="salvarEstadoDedicado('${e.id}')"><i class="ti ti-device-floppy" style="font-size:12px"></i></button></td>
+      </tr>`).join('')}
+    </tbody>
+  </table></div>`;
+}
+async function salvarEstadoDedicado(id){
+  const pct=parseFloat(document.getElementById('rd-estado-pct-'+id).value)||0;
+  const btn=document.querySelector(`#rd-estado-row-${id} button`);
+  const original=btn.innerHTML; btn.innerHTML='<span class="spinner" style="width:11px;height:11px;display:inline-block"></span>';
+  try{
+    const r=await apiFetch(API_BASE+'/dedicado/estados/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({acrescimo_pct:pct})});
+    if(!r.ok)throw new Error('falha');
+    dedEstadosCarregados=false;
+    await carregarDadosDedicado();
+    btn.innerHTML='<i class="ti ti-check" style="font-size:12px;color:var(--green-accent)"></i>';
+    if(modo==='dedicado')calc();
+    setTimeout(()=>{btn.innerHTML=original;},1500);
+  }catch(e){
+    btn.innerHTML='<i class="ti ti-x" style="font-size:12px;color:var(--danger)"></i>';
+    setTimeout(()=>{btn.innerHTML=original;},2000);
+  }
+}
 function fmtBRL(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2})}
 function fmtPct(v){return v.toFixed(2).replace('.',',')+'%'}
 function fmtN(v,d){return v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})}
@@ -2261,12 +2328,17 @@ function updateCapacidades(){const vk=document.getElementById('eixos').value,c=c
 function addCubRow(){const id='r'+rowId++;cubRows.push(id);const tr=document.createElement('tr');tr.id='row-'+id;tr.innerHTML=`<td><input type="number" id="qtd-${id}" value="1" min="1" step="1" style="text-align:center" oninput="recalcCubagem()"></td><td><input type="number" id="alt-${id}" value="0.50" min="0.001" step="0.001" oninput="recalcCubagem()"></td><td><input type="number" id="lar-${id}" value="0.40" min="0.001" step="0.001" oninput="recalcCubagem()"></td><td><input type="number" id="pro-${id}" value="0.30" min="0.001" step="0.001" oninput="recalcCubagem()"></td><td class="out" id="m3-${id}">0,0600</td><td class="out" id="kg-${id}">18,00</td><td><button class="btn-del" onclick="delCubRow('${id}')"><i class="ti ti-x" style="font-size:13px"></i></button></td>`;document.getElementById('cub-body').appendChild(tr);recalcCubagem();}
 function delCubRow(id){cubRows=cubRows.filter(r=>r!==id);const el=document.getElementById('row-'+id);if(el)el.remove();recalcCubagem();}
 function recalcCubagem(){let tM3=0,tKg=0;for(const id of cubRows){const q=parseFloat(document.getElementById('qtd-'+id)?.value)||0,a=parseFloat(document.getElementById('alt-'+id)?.value)||0,l=parseFloat(document.getElementById('lar-'+id)?.value)||0,p=parseFloat(document.getElementById('pro-'+id)?.value)||0,m3=q*a*l*p,kg=m3*300;tM3+=m3;tKg+=kg;const me=document.getElementById('m3-'+id),ke=document.getElementById('kg-'+id);if(me)me.textContent=fmtN(m3,4);if(ke)ke.textContent=fmtN(kg,2);}document.getElementById('cub-total-m3').textContent=fmtN(tM3,4);document.getElementById('cub-total-kg').textContent=fmtN(tKg,2);const pR=parseFloat(document.getElementById('peso-real')?.value)||0,pC=tKg,pConsid=Math.max(pR,pC);document.getElementById('disp-peso-cubado').textContent=fmtN(pC,2)+' kg';const dc=document.getElementById('disp-peso-consid'),ic=document.getElementById('info-peso-consid');if(pR>=pC){dc.textContent=fmtN(pConsid,2)+' kg';dc.style.color='var(--blue-accent)';ic.innerHTML='<i class="ti ti-weight" style="vertical-align:-2px;margin-right:3px;color:var(--blue-accent)"></i>Critério: <strong>peso real</strong>';}else{dc.textContent=fmtN(pConsid,2)+' kg';dc.style.color='var(--green-accent)';ic.innerHTML='<i class="ti ti-cube" style="vertical-align:-2px;margin-right:3px;color:var(--green-accent)"></i>Critério: <strong>peso cubado</strong>';}calc();}
-function setModo(m){modo=m;document.getElementById('btn-ded').classList.toggle('active',m==='dedicado');document.getElementById('btn-fra').classList.toggle('active',m==='fracionado');const isFrac=m==='fracionado';['sec-cubagem','sec-frac','frac-desc','sec-val-km'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=isFrac?'block':'none';});const rvw=document.getElementById('frac-regras-veiculos-wrap');if(rvw)rvw.style.display=(isFrac&&ehGestor())?'block':'none';document.getElementById('lbl-viagens').textContent=isFrac?'Nº embarques':'Nº viagens';if(isFrac){if(!EIXOS_DEDICADO_HTML)EIXOS_DEDICADO_HTML=document.getElementById('eixos').innerHTML;popularEixosFracionado();updateCapacidades();}else if(EIXOS_DEDICADO_HTML){document.getElementById('eixos').innerHTML=EIXOS_DEDICADO_HTML;document.getElementById('eixos').value='carreta4';updateCapacidades();}calc();}
+function setModo(m){modo=m;document.getElementById('btn-ded').classList.toggle('active',m==='dedicado');document.getElementById('btn-fra').classList.toggle('active',m==='fracionado');const isFrac=m==='fracionado';['sec-cubagem','sec-frac','frac-desc','sec-val-km'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=isFrac?'block':'none';});atualizarBtnRegrasDedicado();const rvw=document.getElementById('frac-regras-veiculos-wrap');if(rvw)rvw.style.display=(isFrac&&ehGestor())?'block':'none';document.getElementById('lbl-viagens').textContent=isFrac?'Nº embarques':'Nº viagens';if(isFrac){if(!EIXOS_DEDICADO_HTML)EIXOS_DEDICADO_HTML=document.getElementById('eixos').innerHTML;popularEixosFracionado();updateCapacidades();}else if(EIXOS_DEDICADO_HTML){document.getElementById('eixos').innerHTML=EIXOS_DEDICADO_HTML;document.getElementById('eixos').value='carreta4';updateCapacidades();}calc();}
 function row(label,val,icon,iconColor){return `<div class="result-row"><span class="result-row-label">${icon?`<i class="ti ${icon}" style="font-size:13px;color:${iconColor||'var(--text-muted)'}"></i>`:''}${label}</span><span class="result-row-val">${val}</span></div>`;}
 function calc(){
   const tab=document.getElementById('tabela').value,cIdx=parseInt(document.getElementById('carga').value),vkey=document.getElementById('eixos').value,veic=capVeic[vkey]||capVeic['carreta4'],eixo=veic.eixosAntt,km=parseFloat(document.getElementById('km').value)||0,viagens=parseInt(document.getElementById('viagens').value)||1,margemTipo=document.getElementById('margem-tipo').value,margemVal=parseFloat(document.getElementById('margem-val').value)||0,ra=document.getElementById('result-area'),eIdx=eixosIdx.indexOf(eixo),tRow=tabelas[tab][cIdx],ccd=tRow[eIdx*2],cc=tRow[eIdx*2+1];
   if(!ccd||!cc){ra.innerHTML='<div class="no-data-result"><i class="ti ti-alert-circle" style="font-size:36px;color:var(--danger);opacity:.5"></i><strong>Combinação indisponível</strong><span style="color:var(--text-muted)">Tente outro veículo ou tipo de carga para esta tabela.</span></div>';document.getElementById('btn-pdf').classList.remove('visible');return;}
-  const pisoUm=(ccd*km)+cc;
+  const pisoBase=(ccd*km)+cc;
+  const ufDestinoDed=modo==='dedicado'?extrairUfDoEndereco(addrState.destino.label||document.getElementById('addr-destino')?.value):null;
+  const estadoDed=ufDestinoDed?ESTADOS_DEDICADO.find(e=>e.id===ufDestinoDed):null;
+  const pctEstadoDed=Number(estadoDed?.acrescimo_pct)||0;
+  const acrescimoEstadoDed=pisoBase*(pctEstadoDed/100);
+  const pisoUm=pisoBase+acrescimoEstadoDed;
   if(modo==='dedicado'){
     const pisoTotal=pisoUm*viagens,margem=margemTipo==='pct'?pisoTotal*(margemVal/100):margemVal*viagens,total=pisoTotal+margem;
     ra.innerHTML=`
@@ -2279,6 +2351,7 @@ function calc(){
         <div class="result-card-body">
           ${row('CCD — deslocamento','<span style="color:var(--text-secondary);font-size:11px">' + fmtBRL(ccd) + '/km × ' + km + ' km = </span>' + fmtBRL(ccd*km),'ti-road','var(--gold)')}
           ${row('CC — carga e descarga',fmtBRL(cc),'ti-package','var(--gold)')}
+          ${pctEstadoDed>0?row('Acréscimo destino '+ufDestinoDed+' ('+fmtPct(pctEstadoDed)+')',fmtBRL(acrescimoEstadoDed),'ti-map-pin','var(--warn-color)'):''}
           <div class="divider-row"></div>
           ${row('Piso mínimo / viagem','<strong class="row-piso-val">' + fmtBRL(pisoUm) + '</strong>',null)}
           ${viagens>1?row('&times; '+viagens+' viagens',fmtBRL(pisoTotal),null):''}
@@ -5136,6 +5209,8 @@ function getTodasPlacas(){
 }
 
 addCubRow();calc();
+atualizarBtnRegrasDedicado();
+carregarDadosDedicado().then(()=>{if(modo==='dedicado')calc();});
 initAprovacaoUI();
 
 /* ============================================================
