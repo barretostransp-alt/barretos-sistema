@@ -506,7 +506,7 @@
     margin-bottom: 5px;
   }
 
-  select, input[type=number], input[type=text], textarea {
+  select, input[type=number], input[type=text], input[type=date], input[type=time], textarea {
     width: 100%;
     background: var(--charcoal-light);
     border: 1px solid var(--charcoal-border);
@@ -520,7 +520,7 @@
     appearance: none;
     -webkit-appearance: none;
   }
-  select:focus, input[type=number]:focus, input[type=text]:focus, textarea:focus {
+  select:focus, input[type=number]:focus, input[type=text]:focus, input[type=date]:focus, input[type=time]:focus, textarea:focus {
     border-color: var(--gold);
     box-shadow: 0 0 0 2px rgba(245,197,24,0.15);
   }
@@ -532,6 +532,8 @@
     padding-right: 28px;
   }
   input[type=number]::-webkit-inner-spin-button { opacity: 0.4; }
+  input[type=date], input[type=time] { color-scheme: dark; min-width: 0; }
+  body.tema-claro input[type=date], body.tema-claro input[type=time] { color-scheme: light; }
 
   /* ---- TOGGLE ---- */
   .toggle-wrap {
@@ -1202,6 +1204,9 @@ body.tema-claro .section-title,body.tema-claro .tab-label{color:#111827!importan
       <button class="toggle-btn" id="btn-fra" onclick="setModo('fracionado')">
         <i class="ti ti-package"></i> Fracionado
       </button>
+      <button class="toggle-btn" id="btn-dia" onclick="setModo('diaria')">
+        <i class="ti ti-hourglass-high"></i> Diária
+      </button>
     </div>
 
     <div id="frac-desc" style="display:none" class="info-box">
@@ -1240,11 +1245,11 @@ body.tema-claro .section-title,body.tema-claro .tab-label{color:#111827!importan
       <label class="lbl" for="cnpj-tomador">CNPJ Tomador</label>
       <input type="text" id="cnpj-tomador" placeholder="00.000.000/0000-00" maxlength="18">
     </div>
-    <div class="field">
+    <div class="field" id="campo-faturamento-ddl">
       <label class="lbl" for="faturamento">Faturamento DDL (dias)</label>
       <input type="text" id="faturamento" placeholder="Ex: 30 DDL, 28 DDL..." maxlength="20">
     </div>
-    <div class="field-grid">
+    <div class="field-grid" id="sec-tabela-carga">
       <div class="field">
         <label class="lbl" for="tabela">Tabela ANTT</label>
         <select id="tabela">
@@ -1293,13 +1298,53 @@ body.tema-claro .section-title,body.tema-claro .tab-label{color:#111827!importan
           <i class="ti ti-settings" style="font-size:12px"></i> Regras de veículos (fracionado)
         </button>
       </div>
+      <div id="dia-regras-veiculos-wrap" style="display:none;margin-top:6px">
+        <button type="button" class="btn-copy" style="padding:4px 10px;font-size:11px" onclick="abrirModalRegrasDiaria()">
+          <i class="ti ti-settings" style="font-size:12px"></i> Regras de diária / estadia
+        </button>
+      </div>
       <div id="ded-regras-estados-wrap" style="display:none;margin-top:6px">
         <button type="button" class="btn-copy" style="padding:4px 10px;font-size:11px" onclick="abrirModalRegrasDedicado()">
           <i class="ti ti-settings" style="font-size:12px"></i> Regras de estados (dedicado)
         </button>
       </div>
     </div>
-    <div class="field-grid">
+
+    <div id="sec-dia" style="display:none">
+      <div class="field-grid">
+        <div class="field">
+          <label class="lbl" for="dia-chegada-data">Data chegada</label>
+          <input type="date" id="dia-chegada-data">
+        </div>
+        <div class="field">
+          <label class="lbl" for="dia-chegada-hora">Hora chegada</label>
+          <input type="time" id="dia-chegada-hora">
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label class="lbl" for="dia-liberacao-data">Data liberação</label>
+          <input type="date" id="dia-liberacao-data">
+        </div>
+        <div class="field">
+          <label class="lbl" for="dia-liberacao-hora">Hora liberação</label>
+          <input type="time" id="dia-liberacao-hora">
+        </div>
+      </div>
+      <div class="field">
+        <label class="lbl" for="dia-local">Espera na</label>
+        <select id="dia-local">
+          <option value="Carga">Carga</option>
+          <option value="Descarga" selected>Descarga</option>
+        </select>
+      </div>
+      <div class="info-box">
+        <i class="ti ti-info-circle" style="vertical-align:-2px;margin-right:4px;color:var(--blue-accent)"></i>
+        <strong>Diária/estadia</strong>: franquia de 5h livre de cobrança (§5º, Lei 11.442/07) — depois disso, horas cobradas × capacidade do veículo (toneladas) × preço por tonelada/hora.
+      </div>
+    </div>
+
+    <div class="field-grid" id="sec-material-nf">
       <div class="field">
         <label class="lbl" for="tipo-material">Tipo de Material</label>
         <input type="text" id="tipo-material" placeholder="Ex: peças automotivas, eletrônicos...">
@@ -1311,6 +1356,7 @@ body.tema-claro .section-title,body.tema-claro .tab-label{color:#111827!importan
     </div>
 
     <!-- Rota -->
+    <div id="sec-rota">
     <div class="sec-label"><i class="ti ti-map-pin" style="font-size:12px"></i>Rota</div>
 
     <!-- Endereço Origem -->
@@ -1399,10 +1445,11 @@ body.tema-claro .section-title,body.tema-claro .tab-label{color:#111827!importan
         <span id="pedagio-total-val"></span>
       </div>
     </div>
+    </div>
 
     <!-- Distância e viagens -->
     <div class="field-grid" style="margin-top:4px">
-      <div class="field">
+      <div class="field" id="campo-km">
         <label class="lbl" for="km">Distância (km) <span id="km-auto-badge" style="display:none;font-size:9px;background:var(--gold);color:#111;padding:1px 5px;border-radius:3px;font-weight:700;margin-left:4px">AUTO</span></label>
         <input type="number" id="km" value="500" min="1" max="99999" step="1">
       </div>
@@ -1559,10 +1606,12 @@ body.tema-claro .section-title,body.tema-claro .tab-label{color:#111827!importan
     </div>
 
     <!-- Prazo de Entrega -->
+    <div id="sec-prazo">
     <div class="sec-label"><i class="ti ti-clock" style="font-size:12px"></i>Prazo de entrega <span style="color:var(--danger,#E24B4A);margin-left:2px">*</span></div>
     <div class="field">
       <input type="text" id="prazo-dias" placeholder="Ex: 3 dias úteis, 48 horas, até sexta-feira..." oninput="onPrazo()">
       <p id="prazo-error" style="display:none;font-size:11px;color:var(--danger,#E24B4A);margin-top:4px"><i class="ti ti-alert-circle" style="font-size:11px;vertical-align:-1px;margin-right:3px"></i>Prazo de entrega é obrigatório para gerar o PDF.</p>
+    </div>
     </div>
 
     <!-- Observações -->
@@ -1909,6 +1958,16 @@ body.tema-claro .section-title,body.tema-claro .tab-label{color:#111827!importan
   </div>
 </div>
 
+<!-- MODAL DE REGRAS DE DIÁRIA / ESTADIA -->
+<div class="modal-overlay" id="regras-diaria-overlay" onclick="if(event.target===this)fecharModalRegrasDiaria()">
+  <div class="modal-box" style="max-width:640px">
+    <button class="modal-close" onclick="fecharModalRegrasDiaria()">&times;</button>
+    <div class="modal-title"><i class="ti ti-settings" style="color:var(--gold)"></i> Regras de diária / estadia</div>
+    <div class="modal-sub">Baseado na Lei 11.442/07, art. 11, §§5º-9º: franquia de carga/descarga livre de cobrança, depois disso o valor é horas cobradas × capacidade do veículo (toneladas) × preço por tonelada/hora.</div>
+    <div id="regras-diaria-body"><div class="hist-loading"><span class="spinner"></span> Carregando…</div></div>
+  </div>
+</div>
+
 <script>
 var API_BASE = 'https://barretos-backend.onrender.com/api';
 
@@ -2014,6 +2073,7 @@ function mapearCotacaoDoApi_(row) {
     Cubagem: row.cubagem ? JSON.stringify(row.cubagem) : '',
     CapPeso: row.cap_peso, CapVol: row.cap_vol,
     FracPaletes: row.frac_paletes, FracComprimento: row.frac_comprimento,
+    DiaChegada: row.dia_chegada || '', DiaLiberacao: row.dia_liberacao || '', DiaLocal: row.dia_local || '',
     MargemTipo: row.margem_tipo || '', MargemVal: row.margem_val,
     OverridePiso: row.override_piso, OverrideTotal: row.override_total, OverrideDesconto: row.override_desconto,
     PrazoDias: row.prazo_dias, ObservacoesCliente: row.observacoes_cliente || '',
@@ -2070,6 +2130,7 @@ function mapearCotacaoParaApi_(d) {
     peso_real: d.pesoReal, cubagem: d.cubagem ? JSON.parse(d.cubagem) : null,
     cap_peso: d.capPeso, cap_vol: d.capVol,
     frac_paletes: d.fracPaletes, frac_comprimento: d.fracComprimento,
+    dia_chegada: d.diaChegada || null, dia_liberacao: d.diaLiberacao || null, dia_local: d.diaLocal,
     margem_tipo: d.margemTipo, margem_val: d.margemVal,
     override_piso: d.overridePiso, override_total: d.overrideTotal, override_desconto: d.overrideDesconto,
     prazo_dias: d.prazoDias, observacoes_cliente: d.observacoesCliente,
@@ -2095,6 +2156,154 @@ async function carregarDadosFracionado(){
     ESTADOS_FORA_AREA=await rEst.json();
     fracDadosCarregados=true;
   }catch(e){ console.error('Falha ao carregar dados do fracionado', e); }
+}
+
+/* ============================================================
+   DIÁRIA / ESTADIA — Lei 11.442/07, art. 11, §§5º-9º: franquia de
+   horas livre de cobrança (carga/descarga), depois disso o valor é
+   horas cobradas × capacidade do veículo (toneladas) × preço por
+   tonelada/hora. Reaproveita o mesmo <select> de veículo do Dedicado
+   (capVeic) — só a capacidade em toneladas e o preço/franquia vêm
+   do banco (editável em "Regras de diária / estadia").
+   ============================================================ */
+let DIARIA_VEICULOS=[],DIARIA_CONFIG=null,diariaDadosCarregados=false;
+async function carregarDadosDiaria(){
+  if(diariaDadosCarregados)return;
+  try{
+    const [rVeic,rCfg]=await Promise.all([apiFetch(API_BASE+'/diaria/veiculos'),apiFetch(API_BASE+'/diaria/config')]);
+    DIARIA_VEICULOS=(await rVeic.json()).sort((a,b)=>a.ordem-b.ordem);
+    const cfgList=await rCfg.json();
+    DIARIA_CONFIG=(cfgList&&cfgList[0])||{id:null,preco_tonelada_hora:2.5,franquia_horas:5};
+    diariaDadosCarregados=true;
+  }catch(e){ console.error('Falha ao carregar dados da diária', e); }
+}
+function fmtHoras(h){ return fmtN(h,2)+'h'; }
+// Chegada/liberação da diária usam data e hora em campos separados (igual
+// à aba Calendário) em vez do <input type="datetime-local"> nativo — essas
+// duas funções convertem pra/de uma string única "YYYY-MM-DDTHH:MM" pro
+// resto do código (cálculo, PDF, histórico) continuar igual.
+function getDiaDT(prefix){
+  const d=document.getElementById(prefix+'-data')?.value||'';
+  if(!d) return '';
+  const h=document.getElementById(prefix+'-hora')?.value||'00:00';
+  return d+'T'+h;
+}
+function setDiaDT(prefix,val){
+  const de=document.getElementById(prefix+'-data'),he=document.getElementById(prefix+'-hora');
+  if(!val){ if(de)de.value=''; if(he)he.value=''; return; }
+  const [d,h]=String(val).split('T');
+  if(de)de.value=d||'';
+  if(he)he.value=(h||'').slice(0,5);
+}
+function calcDiaria(){
+  const ra=document.getElementById('result-area');
+  const vkey=document.getElementById('eixos').value,veic=capVeic[vkey]||capVeic['carreta4'];
+  const viagens=parseInt(document.getElementById('viagens').value)||1;
+  const margemTipo=document.getElementById('margem-tipo').value,margemVal=parseFloat(document.getElementById('margem-val').value)||0;
+  const localEspera=document.getElementById('dia-local')?.value||'Descarga';
+
+  if(!diariaDadosCarregados){
+    ra.innerHTML='<div class="result-card"><div style="padding:18px 4px;text-align:center;display:flex;align-items:center;justify-content:center;gap:10px"><span class="spinner"></span><span style="font-size:13px;color:var(--text-muted)">Carregando regras de diária…</span></div></div>';
+    return;
+  }
+  if(veic.especial){
+    ra.innerHTML='<div class="result-card"><div style="padding:18px 4px;text-align:center"><i class="ti ti-truck" style="font-size:36px;color:var(--warn-color);display:block;margin-bottom:8px"></i><strong style="font-size:14px;display:block;margin-bottom:6px">Veículo sem capacidade definida</strong><span style="font-size:12px;color:var(--text-muted)">Diária não se aplica a veículos especiais (sem capacidade de carga em toneladas) — selecione outro veículo.</span></div></div>';
+    document.getElementById('btn-pdf').classList.remove('visible');
+    return;
+  }
+  const chegadaStr=getDiaDT('dia-chegada'),liberacaoStr=getDiaDT('dia-liberacao');
+  if(!chegadaStr||!liberacaoStr){
+    ra.innerHTML='<div class="result-card"><div style="padding:18px 4px;text-align:center"><i class="ti ti-clock" style="font-size:36px;color:var(--text-muted);display:block;margin-bottom:8px"></i><span style="font-size:12px;color:var(--text-muted)">Informe a chegada e a liberação do veículo para calcular a diária.</span></div></div>';
+    document.getElementById('btn-pdf').classList.remove('visible');
+    return;
+  }
+  const chegada=new Date(chegadaStr),liberacao=new Date(liberacaoStr);
+  const horasTotais=(liberacao-chegada)/3600000;
+  if(!isFinite(horasTotais)||horasTotais<=0){
+    ra.innerHTML='<div class="result-card"><div style="padding:18px 4px;text-align:center"><i class="ti ti-alert-circle" style="font-size:36px;color:var(--danger);opacity:.5;display:block;margin-bottom:8px"></i><strong>Horário inválido</strong><br><span style="font-size:12px;color:var(--text-muted)">A liberação precisa ser depois da chegada.</span></div></div>';
+    document.getElementById('btn-pdf').classList.remove('visible');
+    return;
+  }
+  const dvEntry=DIARIA_VEICULOS.find(v=>v.veiculo===vkey);
+  const capacidadeT=dvEntry?Number(dvEntry.capacidade_t):(veic.kg/1000);
+  const franquia=Number(DIARIA_CONFIG.franquia_horas)||0;
+  const precoTH=Number(DIARIA_CONFIG.preco_tonelada_hora)||0;
+  const horasCobradas=Math.max(0,horasTotais-franquia);
+  const valorUm=horasCobradas*capacidadeT*precoTH;
+  const valorTotalEstadia=valorUm*viagens;
+  const margem=margemTipo==='pct'?valorTotalEstadia*(margemVal/100):margemVal*viagens;
+  const total=valorTotalEstadia+margem;
+
+  ra.innerHTML=`
+    <div class="result-card">
+      <div class="result-card-header">
+        <span class="badge badge-gold"><i class="ti ti-hourglass-high" style="font-size:10px"></i>Diária / Estadia</span>
+        <span style="margin-left:auto;font-size:11px;color:var(--text-muted)">${veic.nome}</span>
+      </div>
+      <div class="result-card-body">
+        ${row('Espera na',localEspera,'ti-map-pin','var(--text-muted)')}
+        ${row('Tempo total de espera',fmtHoras(horasTotais),'ti-clock','var(--text-muted)')}
+        ${row('Franquia (§5º, Lei 11.442/07)','- '+fmtHoras(Math.min(franquia,horasTotais)),'ti-shield-check','var(--text-muted)')}
+        <div class="divider-row"></div>
+        ${row('Horas cobradas','<strong>'+fmtHoras(horasCobradas)+'</strong>',null)}
+        ${row('Capacidade do veículo',fmtN(capacidadeT,2)+' t','ti-weight','var(--gold)')}
+        ${row('Valor por tonelada/hora',fmtBRL(precoTH),'ti-cash','var(--gold)')}
+        <div class="divider-row"></div>
+        ${row('Valor da diária / veículo','<strong class="row-piso-val">'+fmtBRL(valorUm)+'</strong>',null)}
+        ${viagens>1?row('&times; '+viagens+' veículos',fmtBRL(valorTotalEstadia),null):''}
+        ${row('Sua margem '+(margemTipo==='pct'?'('+margemVal+'%)':'(R$ fixo)'),fmtBRL(margem),'ti-percentage','var(--warn-color)')}
+      </div>
+    </div>
+    <div class="result-total-card">
+      <div>
+        <div class="result-total-label">Total ao cliente</div>
+        <div class="result-total-sub">${fmtHoras(horasCobradas)} cobradas · ${fmtN(capacidadeT,2)}t · ${margemVal}${margemTipo==='pct'?'%':' R$'} margem</div>
+      </div>
+      <div class="result-total-val">${fmtBRL(total)}</div>
+    </div>`;
+  showBtnPDF();
+}
+async function abrirModalRegrasDiaria(){
+  document.getElementById('regras-diaria-overlay').classList.add('open');
+  await carregarDadosDiaria();
+  renderRegrasDiaria();
+}
+function fecharModalRegrasDiaria(){ document.getElementById('regras-diaria-overlay').classList.remove('open'); }
+function renderRegrasDiaria(){
+  const body=document.getElementById('regras-diaria-body');
+  if(!DIARIA_CONFIG){ body.innerHTML='<span style="font-size:12px;color:var(--text-muted)">Não foi possível carregar as regras.</span>'; return; }
+  body.innerHTML=`
+    <div class="field-grid">
+      <div class="field">
+        <label class="lbl">Franquia (horas livres de cobrança)</label>
+        <input type="number" id="rd-franquia" data-url="/diaria/config/${DIARIA_CONFIG.id}" data-campo="franquia_horas" data-orig="${DIARIA_CONFIG.franquia_horas}" oninput="marcarRegraAlterada(this)" value="${DIARIA_CONFIG.franquia_horas}" min="0" step="0.5" style="width:100%;padding:7px 10px;border-radius:6px;border:1px solid var(--charcoal-border);background:var(--charcoal-mid);color:inherit;font-size:13px">
+      </div>
+      <div class="field">
+        <label class="lbl">Preço por tonelada/hora (R$)</label>
+        <input type="number" id="rd-preco" data-url="/diaria/config/${DIARIA_CONFIG.id}" data-campo="preco_tonelada_hora" data-orig="${DIARIA_CONFIG.preco_tonelada_hora}" oninput="marcarRegraAlterada(this)" value="${DIARIA_CONFIG.preco_tonelada_hora}" min="0" step="0.01" style="width:100%;padding:7px 10px;border-radius:6px;border:1px solid var(--charcoal-border);background:var(--charcoal-mid);color:inherit;font-size:13px">
+      </div>
+    </div>
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--charcoal-border)">
+      <div class="sec-label" style="margin-bottom:8px">Capacidade por veículo (toneladas)</div>
+      <div style="overflow-x:auto"><table class="cub-table" style="width:320px;table-layout:fixed">
+        <colgroup><col style="width:180px"><col style="width:90px"></colgroup>
+        <thead><tr><th style="text-align:left">Veículo</th><th style="text-align:left">Capac. (t)</th></tr></thead>
+        <tbody>
+          ${DIARIA_VEICULOS.map(v=>`<tr id="rd-row-${v.id}">
+            <td style="text-align:left;font-weight:600">${(capVeic[v.veiculo]&&capVeic[v.veiculo].nome)||capitalizarVeiculo(v.veiculo)}</td>
+            <td style="text-align:left"><input type="number" id="rd-cap-${v.id}" data-url="/diaria/veiculos/${v.id}" data-campo="capacidade_t" data-orig="${v.capacidade_t}" oninput="marcarRegraAlterada(this)" value="${v.capacidade_t}" min="0" step="0.1" style="width:84px;padding:5px 7px;border-radius:6px;border:1px solid var(--charcoal-border);background:var(--charcoal-mid);color:inherit;font-size:12px"></td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>
+      <p style="font-size:11px;color:var(--text-muted);margin-top:8px">Capacidade total de transporte do veículo, igual consta no documento (§7º) — não é o peso real carregado.</p>
+    </div>
+    ${rodapeSalvarRegras_('aposSalvarDiaria_')}`;
+}
+async function aposSalvarDiaria_(){
+  diariaDadosCarregados=false;
+  await carregarDadosDiaria();
+  renderRegrasDiaria();
+  if(modo==='diaria')calc();
 }
 function ehGestor(){const p=localStorage.getItem('barretos_perfil')||sessionStorage.getItem('barretos_perfil')||'';return p==='gestor';}
 function normStr(s){return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9\s]/g,'').trim();}
@@ -2319,9 +2528,10 @@ function updateCapacidades(){const vk=document.getElementById('eixos').value,c=c
 function addCubRow(){const id='r'+rowId++;cubRows.push(id);const tr=document.createElement('tr');tr.id='row-'+id;tr.innerHTML=`<td><input type="number" id="qtd-${id}" value="1" min="1" step="1" style="text-align:center" oninput="recalcCubagem()"></td><td><input type="number" id="alt-${id}" value="0.50" min="0.001" step="0.001" oninput="recalcCubagem()"></td><td><input type="number" id="lar-${id}" value="0.40" min="0.001" step="0.001" oninput="recalcCubagem()"></td><td><input type="number" id="pro-${id}" value="0.30" min="0.001" step="0.001" oninput="recalcCubagem()"></td><td class="out" id="m3-${id}">0,0600</td><td class="out" id="kg-${id}">18,00</td><td><button class="btn-del" onclick="delCubRow('${id}')"><i class="ti ti-x" style="font-size:13px"></i></button></td>`;document.getElementById('cub-body').appendChild(tr);recalcCubagem();}
 function delCubRow(id){cubRows=cubRows.filter(r=>r!==id);const el=document.getElementById('row-'+id);if(el)el.remove();recalcCubagem();}
 function recalcCubagem(){let tM3=0,tKg=0;for(const id of cubRows){const q=parseFloat(document.getElementById('qtd-'+id)?.value)||0,a=parseFloat(document.getElementById('alt-'+id)?.value)||0,l=parseFloat(document.getElementById('lar-'+id)?.value)||0,p=parseFloat(document.getElementById('pro-'+id)?.value)||0,m3=q*a*l*p,kg=m3*300;tM3+=m3;tKg+=kg;const me=document.getElementById('m3-'+id),ke=document.getElementById('kg-'+id);if(me)me.textContent=fmtN(m3,4);if(ke)ke.textContent=fmtN(kg,2);}document.getElementById('cub-total-m3').textContent=fmtN(tM3,4);document.getElementById('cub-total-kg').textContent=fmtN(tKg,2);const pR=parseFloat(document.getElementById('peso-real')?.value)||0,pC=tKg,pConsid=Math.max(pR,pC);document.getElementById('disp-peso-cubado').textContent=fmtN(pC,2)+' kg';const dc=document.getElementById('disp-peso-consid'),ic=document.getElementById('info-peso-consid');if(pR>=pC){dc.textContent=fmtN(pConsid,2)+' kg';dc.style.color='var(--blue-accent)';ic.innerHTML='<i class="ti ti-weight" style="vertical-align:-2px;margin-right:3px;color:var(--blue-accent)"></i>Critério: <strong>peso real</strong>';}else{dc.textContent=fmtN(pConsid,2)+' kg';dc.style.color='var(--green-accent)';ic.innerHTML='<i class="ti ti-cube" style="vertical-align:-2px;margin-right:3px;color:var(--green-accent)"></i>Critério: <strong>peso cubado</strong>';}calc();}
-function setModo(m){modo=m;document.getElementById('btn-ded').classList.toggle('active',m==='dedicado');document.getElementById('btn-fra').classList.toggle('active',m==='fracionado');const isFrac=m==='fracionado';['sec-cubagem','sec-frac','frac-desc','sec-val-km'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=isFrac?'block':'none';});atualizarBtnRegrasDedicado();const rvw=document.getElementById('frac-regras-veiculos-wrap');if(rvw)rvw.style.display=(isFrac&&ehGestor())?'block':'none';document.getElementById('lbl-viagens').textContent=isFrac?'Nº embarques':'Nº viagens';if(isFrac){if(!EIXOS_DEDICADO_HTML)EIXOS_DEDICADO_HTML=document.getElementById('eixos').innerHTML;popularEixosFracionado();updateCapacidades();}else if(EIXOS_DEDICADO_HTML){document.getElementById('eixos').innerHTML=EIXOS_DEDICADO_HTML;document.getElementById('eixos').value='carreta4';updateCapacidades();}calc();}
+function setModo(m){modo=m;document.getElementById('btn-ded').classList.toggle('active',m==='dedicado');document.getElementById('btn-fra').classList.toggle('active',m==='fracionado');const btnDia=document.getElementById('btn-dia');if(btnDia)btnDia.classList.toggle('active',m==='diaria');const isFrac=m==='fracionado',isDia=m==='diaria';['sec-cubagem','sec-frac','frac-desc','sec-val-km'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=isFrac?'block':'none';});const rvw=document.getElementById('frac-regras-veiculos-wrap');if(rvw)rvw.style.display=(isFrac&&ehGestor())?'block':'none';atualizarBtnRegrasDedicado();const dvw=document.getElementById('dia-regras-veiculos-wrap');if(dvw)dvw.style.display=(isDia&&ehGestor())?'block':'none';const secDia=document.getElementById('sec-dia');if(secDia)secDia.style.display=isDia?'block':'none';const secTC=document.getElementById('sec-tabela-carga');if(secTC)secTC.style.display=isDia?'none':'';const secRota=document.getElementById('sec-rota');if(secRota)secRota.style.display=isDia?'none':'';const campoKm=document.getElementById('campo-km');if(campoKm)campoKm.style.display=isDia?'none':'';const campoFat=document.getElementById('campo-faturamento-ddl');if(campoFat)campoFat.style.display=isDia?'none':'';const secMatNf=document.getElementById('sec-material-nf');if(secMatNf)secMatNf.style.display=isDia?'none':'';const secPrazo=document.getElementById('sec-prazo');if(secPrazo)secPrazo.style.display=isDia?'none':'';document.getElementById('lbl-viagens').textContent=isFrac?'Nº embarques':(isDia?'Nº veículos':'Nº viagens');if(isFrac){if(!EIXOS_DEDICADO_HTML)EIXOS_DEDICADO_HTML=document.getElementById('eixos').innerHTML;popularEixosFracionado();updateCapacidades();}else if(EIXOS_DEDICADO_HTML){document.getElementById('eixos').innerHTML=EIXOS_DEDICADO_HTML;document.getElementById('eixos').value='carreta4';updateCapacidades();}if(isDia)carregarDadosDiaria().then(()=>{if(modo==='diaria')calc();});calc();}
 function row(label,val,icon,iconColor){return `<div class="result-row"><span class="result-row-label">${icon?`<i class="ti ${icon}" style="font-size:13px;color:${iconColor||'var(--text-muted)'}"></i>`:''}${label}</span><span class="result-row-val">${val}</span></div>`;}
 function calc(){
+  if(modo==='diaria'){calcDiaria();return;}
   const tab=document.getElementById('tabela').value,cIdx=parseInt(document.getElementById('carga').value),vkey=document.getElementById('eixos').value,veic=capVeic[vkey]||capVeic['carreta4'],eixo=veic.eixosAntt,km=parseFloat(document.getElementById('km').value)||0,viagens=parseInt(document.getElementById('viagens').value)||1,margemTipo=document.getElementById('margem-tipo').value,margemVal=parseFloat(document.getElementById('margem-val').value)||0,ra=document.getElementById('result-area'),eIdx=eixosIdx.indexOf(eixo),tRow=tabelas[tab][cIdx],ccd=tRow[eIdx*2],cc=tRow[eIdx*2+1];
   if(!ccd||!cc){ra.innerHTML='<div class="no-data-result"><i class="ti ti-alert-circle" style="font-size:36px;color:var(--danger);opacity:.5"></i><strong>Combinação indisponível</strong><span style="color:var(--text-muted)">Tente outro veículo ou tipo de carga para esta tabela.</span></div>';document.getElementById('btn-pdf').classList.remove('visible');return;}
   const pisoBase=(ccd*km)+cc;
@@ -2682,40 +2892,45 @@ async function gerarPDF(){
  try{
   if(typeof window.jspdf==='undefined'){alert('Biblioteca PDF não carregada. Verifique sua conexão.');return;}
   const prazo = getPrazo();
-  if(!prazo){
+  if(modo!=='diaria' && !prazo){
     document.getElementById('prazo-error').style.display='block';
     document.getElementById('prazo-dias').focus();
     document.getElementById('prazo-dias').scrollIntoView({behavior:'smooth',block:'center'});
     return;
   }
 
-  /* Salvar no Sheets e obter número da cotação */
+  /* Salvar no Sheets e obter número da cotação — Diária/Estadia nunca entra
+     no histórico de cotações (não é uma venda de frete, é um ressarcimento
+     à parte), então pula o save inteiro e gera só o PDF. */
   const btn = document.getElementById('btn-pdf');
   const origLabel = btn.innerHTML;
-  btn.innerHTML = '<span class="spinner" style="width:14px;height:14px;border-width:2px"></span> Salvando…';
-  btn.style.pointerEvents = 'none';
+  let quoteNum = null;
+  if (modo !== 'diaria') {
+    btn.innerHTML = '<span class="spinner" style="width:14px;height:14px;border-width:2px"></span> Salvando…';
+    btn.style.pointerEvents = 'none';
 
-  const quoteNum = await saveToSheets();
-  currentQuoteNum = quoteNum;
+    quoteNum = await saveToSheets();
+    currentQuoteNum = quoteNum;
 
-  /* Recarrega histData silenciosamente para o alerta de rota ter dados atualizados */
-  if (quoteNum) {
-    apiFetch(API_BASE + '/cotacoes').then(r=>r.json()).then(rows=>{ if(Array.isArray(rows)) histData = rows.map(mapearCotacaoDoApi_); }).catch(()=>{});
-  }
-
-  btn.innerHTML = origLabel;
-  btn.style.pointerEvents = '';
-
-  /* Atualiza badge do número na tela */
-  if (quoteNum) {
-    let nb = document.getElementById('quote-num-banner');
-    if (!nb) {
-      nb = document.createElement('div');
-      nb.id = 'quote-num-banner';
-      nb.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 12px;background:rgba(245,197,24,.08);border:1px solid rgba(245,197,24,.25);border-radius:7px;font-size:12px;color:var(--text-muted,#888);margin-bottom:8px';
-      document.getElementById('result-area').prepend(nb);
+    /* Recarrega histData silenciosamente para o alerta de rota ter dados atualizados */
+    if (quoteNum) {
+      apiFetch(API_BASE + '/cotacoes').then(r=>r.json()).then(rows=>{ if(Array.isArray(rows)) histData = rows.map(mapearCotacaoDoApi_); }).catch(()=>{});
     }
-    nb.innerHTML = `<i class="ti ti-hash" style="color:var(--gold)"></i> Cotação <strong style="color:var(--gold);font-size:14px">#${String(quoteNum).padStart(4,'0')}</strong> registrada na planilha`;
+
+    btn.innerHTML = origLabel;
+    btn.style.pointerEvents = '';
+
+    /* Atualiza badge do número na tela */
+    if (quoteNum) {
+      let nb = document.getElementById('quote-num-banner');
+      if (!nb) {
+        nb = document.createElement('div');
+        nb.id = 'quote-num-banner';
+        nb.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 12px;background:rgba(245,197,24,.08);border:1px solid rgba(245,197,24,.25);border-radius:7px;font-size:12px;color:var(--text-muted,#888);margin-bottom:8px';
+        document.getElementById('result-area').prepend(nb);
+      }
+      nb.innerHTML = `<i class="ti ti-hash" style="color:var(--gold)"></i> Cotação <strong style="color:var(--gold);font-size:14px">#${String(quoteNum).padStart(4,'0')}</strong> registrada na planilha`;
+    }
   }
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF('p','mm','a4');
@@ -2753,7 +2968,7 @@ async function gerarPDF(){
 
   /* Título + número no rodapé do cabeçalho */
   doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(255,255,255);
-  doc.text('COTAÇÃO DE FRETE',15,29.5);
+  doc.text(modo==='diaria'?'INFORMATIVO DE DIÁRIA':'COTAÇÃO DE FRETE',15,29.5);
   if(quoteNum){
     doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...gold);
     doc.text('Nº '+String(quoteNum).padStart(4,'0'),210-15,29.5,{align:'right'});
@@ -2801,6 +3016,7 @@ async function gerarPDF(){
   const km=parseFloat(document.getElementById('km').value)||0;
   const viagens=parseInt(document.getElementById('viagens').value)||1;
   const isFrac=modo==='fracionado';
+  const isDia=modo==='diaria';
 
   y=drawSection('Dados da operação',y);
   if(empresa) y=drawRow('Empresa emitente',empresa,y,false);
@@ -2809,14 +3025,25 @@ async function gerarPDF(){
   if(cliente) y=drawRow('Cliente',cliente,y,!!vendedor);
   if(cnpj)        y=drawRow('CNPJ Tomador',cnpj,y,!!cliente);
   if(faturamento) y=drawRow('Faturamento DDL',faturamento,y,!!cnpj);
-  y=drawRow('Modalidade',isFrac?'Fracionado':'Dedicado',y,!!cnpj);
+  y=drawRow('Modalidade',isFrac?'Fracionado':(isDia?'Diária / Estadia':'Dedicado'),y,!!cnpj);
   if(origem)  y=drawRow('Origem',origem,y,!cnpj);
   if(destino) y=drawRow('Destino',destino,y,origem?!!cliente:false);
-  y=drawRow('Tipo de carga',cargaTxt,y,(cliente||origem||destino)?true:false);
-  y=drawRow('Veículo',veiculo,y,false);
-  y=drawRow('Distância',km+' km',y,true);
-  y=drawRow(isFrac?'Número de embarques':'Número de viagens',String(viagens),y,false);
-  y=drawRow('Prazo de entrega',prazo,y,true);
+  if(!isDia){
+    y=drawRow('Tipo de carga',cargaTxt,y,(cliente||origem||destino)?true:false);
+    y=drawRow('Veículo',veiculo,y,false);
+    y=drawRow('Distância',km+' km',y,true);
+    y=drawRow(isFrac?'Número de embarques':'Número de viagens',String(viagens),y,false);
+  } else {
+    const diaChegada=getDiaDT('dia-chegada'),diaLiberacao=getDiaDT('dia-liberacao');
+    const diaLocal=document.getElementById('dia-local')?.value||'';
+    const fmtDtBR=(s)=>s?new Date(s).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+    y=drawRow('Veículo',veiculo,y,false);
+    if(diaLocal) y=drawRow('Espera na',diaLocal,y,true);
+    if(diaChegada) y=drawRow('Chegada no local',fmtDtBR(diaChegada),y,false);
+    if(diaLiberacao) y=drawRow('Liberação / saída',fmtDtBR(diaLiberacao),y,true);
+    y=drawRow('Número de veículos',String(viagens),y,false);
+  }
+  if(!isDia) y=drawRow('Prazo de entrega',prazo,y,true);
   y+=6;
 
   /* ── CUBAGEM DA CARGA (só fracionado, se houver volumes) ── */
@@ -2937,7 +3164,7 @@ async function gerarPDF(){
 
   const date=now.toLocaleDateString('pt-BR').replace(/\//g,'-');
   const numSuffix=quoteNum?'-cot'+String(quoteNum).padStart(4,'0'):'';
-  doc.save('cotacao-frete'+numSuffix+'-'+date+'.pdf');
+  doc.save((isDia?'informativo-de-diaria':'cotacao-frete')+numSuffix+'-'+date+'.pdf');
  }catch(err){
   // Antes, qualquer erro inesperado aqui dentro (form incompleto, elemento
   // faltando etc.) fazia o botão "não fazer nada" silenciosamente — o
@@ -2949,7 +3176,7 @@ async function gerarPDF(){
   if(btnErro){ btnErro.innerHTML = '<i class="ti ti-file-download" style="font-size:15px"></i> Baixar Cotação PDF'; btnErro.style.pointerEvents = ''; }
  }
 }
-['tabela','carga','km','viagens','margem-tipo','margem-val','cap-peso','cap-vol','peso-real','val-km'].forEach(id=>{const el=document.getElementById(id);if(el){el.addEventListener('input',()=>{if(id==='peso-real')recalcCubagem();else{calc();showBtnPDF();}});el.addEventListener('change',()=>{if(id==='peso-real')recalcCubagem();else{calc();showBtnPDF();}});}});
+['tabela','carga','km','viagens','margem-tipo','margem-val','cap-peso','cap-vol','peso-real','val-km','dia-chegada-data','dia-chegada-hora','dia-liberacao-data','dia-liberacao-hora','dia-local'].forEach(id=>{const el=document.getElementById(id);if(el){el.addEventListener('input',()=>{if(id==='peso-real')recalcCubagem();else{calc();showBtnPDF();}});el.addEventListener('change',()=>{if(id==='peso-real')recalcCubagem();else{calc();showBtnPDF();}});}});
 /* ============================================================
    VENDEDORES
    ============================================================ */
@@ -4312,8 +4539,11 @@ function abrirDetalheCotacao(numero) {
       <div class="det-field"><div class="det-lbl">Viagens/Embarques</div><div class="det-val">${fmtCampo(r['Viagens'])}</div></div>
       <div class="det-field"><div class="det-lbl">Valor/km adicional</div><div class="det-val">${fmtCampo(r['ValKm'])}</div></div>
       <div class="det-field"><div class="det-lbl">Peso real (kg)</div><div class="det-val">${fmtCampo(r['Modalidade'] === 'Dedicado' ? 0 : r['PesoReal'])}</div></div>
-      ${r['Modalidade']!=='Dedicado'?`<div class="det-field"><div class="det-lbl">Nº de paletes</div><div class="det-val">${fmtCampo(r['FracPaletes'])}</div></div>
+      ${r['Modalidade']==='Fracionado'?`<div class="det-field"><div class="det-lbl">Nº de paletes</div><div class="det-val">${fmtCampo(r['FracPaletes'])}</div></div>
       <div class="det-field"><div class="det-lbl">Comprimento da carga (m)</div><div class="det-val">${fmtCampo(r['FracComprimento'])}</div></div>`:''}
+      ${String(r['Modalidade']||'').toLowerCase().includes('diár')?`<div class="det-field"><div class="det-lbl">Espera na</div><div class="det-val">${fmtCampo(r['DiaLocal'])}</div></div>
+      <div class="det-field"><div class="det-lbl">Chegada no local</div><div class="det-val">${fmtCampo(r['DiaChegada'])}</div></div>
+      <div class="det-field"><div class="det-lbl">Liberação / saída</div><div class="det-val">${fmtCampo(r['DiaLiberacao'])}</div></div>`:''}
       ${cubagemHTML}
       <div class="det-field"><div class="det-lbl">Cap. peso (kg)</div><div class="det-val">${fmtCampo(r['CapPeso'])}</div></div>
       <div class="det-field"><div class="det-lbl">Cap. cúbica (m³)</div><div class="det-val">${fmtCampo(r['CapVol'])}</div></div>
@@ -4585,7 +4815,7 @@ function coletarCamposCotacao() {
   return {
     vendedor:    document.getElementById('vendedor')?.value?.trim()||'',
     cliente:     document.getElementById('cliente')?.value?.trim()||'',
-    modalidade:  modo==='fracionado'?'Fracionado':'Dedicado',
+    modalidade:  modo==='fracionado'?'Fracionado':(modo==='diaria'?'Diária':'Dedicado'),
     origem:      document.getElementById('addr-origem')?.value?.trim()||'',
     destino:     document.getElementById('addr-destino')?.value?.trim()||'',
     piso:        pisoVal ? pisoVal.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2}) : '',
@@ -4607,6 +4837,9 @@ function coletarCamposCotacao() {
     capVol:              document.getElementById('cap-vol')?.value||'',
     fracPaletes:         document.getElementById('frac-paletes')?.value||'',
     fracComprimento:     document.getElementById('frac-comprimento')?.value||'',
+    diaChegada:          getDiaDT('dia-chegada'),
+    diaLiberacao:        getDiaDT('dia-liberacao'),
+    diaLocal:            document.getElementById('dia-local')?.value||'',
     margemTipo:          document.getElementById('margem-tipo')?.value||'',
     margemVal:           document.getElementById('margem-val')?.value||'',
     overridePiso:        document.getElementById('override-piso')?.value?.trim()||'',
@@ -5255,6 +5488,9 @@ async function loadRefazer() {
     setVal('cap-vol',      row['CapVol']);
     setVal('frac-paletes',      row['FracPaletes']);
     setVal('frac-comprimento',  row['FracComprimento']);
+    setDiaDT('dia-chegada',   row['DiaChegada']);
+    setDiaDT('dia-liberacao', row['DiaLiberacao']);
+    setVal('dia-local',     row['DiaLocal']);
     setVal('margem-tipo',  row['MargemTipo']);
     setVal('margem-val',   row['MargemVal']);
     setVal('override-piso',     row['OverridePiso']);
@@ -5266,8 +5502,10 @@ async function loadRefazer() {
     setVal('valor-nf',      row['ValorNF']);
     // Modalidade — troca o modo antes de preencher cubagem/origens
     if (row['Modalidade']) {
-      const isFrac = String(row['Modalidade']).toLowerCase().includes('frac');
-      setModo(isFrac ? 'fracionado' : 'dedicado');
+      const modalidadeLower = String(row['Modalidade']).toLowerCase();
+      const isFrac = modalidadeLower.includes('frac');
+      const isDia = modalidadeLower.includes('diár') || modalidadeLower.includes('diar') || modalidadeLower.includes('estadia');
+      setModo(isDia ? 'diaria' : (isFrac ? 'fracionado' : 'dedicado'));
     }
     // Cubagem — limpa as linhas padrão e recria a partir do JSON salvo
     if (row['Cubagem']) {
