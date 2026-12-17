@@ -533,10 +533,10 @@ document.addEventListener('mouseout', function(evt){
 });
 
 // Mesma lista e mesmo agrupamento de cor do Detalhamento do Mapa das Operações.
-var AO_ETIQUETAS = ["","EM ROTA DE COLETA","AGUARDANDO CARREGAMENTO","CARREGANDO","EM ROTA DE ENTREGA","DESCARREGANDO","CONCLUIDO","NECESSARIO TRANSBORDO","RETOMAR CONTRATAÇÃO","SEM CONTATO"];
+var AO_ETIQUETAS = ["","EM ROTA DE COLETA","AGUARDANDO CARREGAMENTO","CARREGANDO","EM ROTA DE ENTREGA","AGUARDANDO DESCARREGAMENTO","DESCARREGANDO","CONCLUIDO","NECESSARIO TRANSBORDO","RETOMAR CONTRATAÇÃO","SEM CONTATO"];
 var COR_ACOMPANHAMENTO = {
   'EM ROTA DE COLETA':'amarelo','AGUARDANDO CARREGAMENTO':'amarelo','CARREGANDO':'amarelo','NECESSARIO TRANSBORDO':'amarelo',
-  'EM ROTA DE ENTREGA':'verde','DESCARREGANDO':'verde',
+  'EM ROTA DE ENTREGA':'verde','AGUARDANDO DESCARREGAMENTO':'amarelo','DESCARREGANDO':'verde',
   'CONCLUIDO':'azul',
   'RETOMAR CONTRATAÇÃO':'vermelho','SEM CONTATO':'vermelho',
 };
@@ -688,10 +688,10 @@ async function selecionarConversa(id) {
   document.getElementById('chat-sub').innerHTML = e(conversaAtual.telefone) + cardParteSub + (encerrada ? ' · Encerrada' : '');
   document.getElementById('btn-checklist').style.display = conversaAtual.card ? '' : 'none';
   document.getElementById('btn-finalizar').style.display = encerrada ? 'none' : '';
-  document.getElementById('chat-input-texto').disabled = encerrada;
-  document.getElementById('btn-anexar-arquivo').disabled = encerrada;
-  document.getElementById('btn-pedir-rota').disabled = encerrada;
-  document.getElementById('btn-cobrar-rota').disabled = encerrada;
+  document.getElementById('chat-input-texto').disabled = false;
+  document.getElementById('btn-anexar-arquivo').disabled = false;
+  document.getElementById('btn-pedir-rota').disabled = false;
+  document.getElementById('btn-cobrar-rota').disabled = false;
   renderEtiquetaSelect();
   renderListaConversas();
   var r = await apiFetch(API_WA + '/conversas/' + id + '/mensagens');

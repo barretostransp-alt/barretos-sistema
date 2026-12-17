@@ -491,7 +491,7 @@ var STATUS_ABERTOS = ['OPERACIONAL', 'COLETA', 'FATURADO'];
 // etc, idêntica nos 4) — a aba Detalhamento edita o mesmo campo, então usa
 // exatamente as mesmas opções. Status usa STATUS_ABERTOS (acima): card
 // FINALIZADO não entra no Detalhamento, então nem aparece como filtro.
-var AO = ["","EM ROTA DE COLETA","AGUARDANDO CARREGAMENTO","CARREGANDO","EM ROTA DE ENTREGA","DESCARREGANDO","CONCLUIDO","NECESSARIO TRANSBORDO","RETOMAR CONTRATAÇÃO","SEM CONTATO"];
+var AO = ["","EM ROTA DE COLETA","AGUARDANDO CARREGAMENTO","CARREGANDO","EM ROTA DE ENTREGA","AGUARDANDO DESCARREGAMENTO","DESCARREGANDO","CONCLUIDO","NECESSARIO TRANSBORDO","RETOMAR CONTRATAÇÃO","SEM CONTATO"];
 
 // Agrupamento visual das etiquetas de acompanhamento, escolhido pelo Alex
 // (amarelo = carregamento/coleta em andamento ou pendência; verde = em
@@ -503,6 +503,7 @@ var COR_ACOMPANHAMENTO = {
   'CARREGANDO': 'amarelo',
   'NECESSARIO TRANSBORDO': 'amarelo',
   'EM ROTA DE ENTREGA': 'verde',
+  'AGUARDANDO DESCARREGAMENTO': 'amarelo',
   'DESCARREGANDO': 'verde',
   'CONCLUIDO': 'azul',
   'RETOMAR CONTRATAÇÃO': 'vermelho',
